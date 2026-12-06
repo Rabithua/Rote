@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Readable, Transform } from 'node:stream';
+import { Readable, Transform, pipeline } from 'node:stream';
 import { finalizeAttachmentUploads } from '../attachments/finalizeUpload';
 import { getAttachmentUploadPolicy } from '../attachments/uploadPolicy';
 import { requireStorageAvailable } from '../attachments/types';
@@ -361,9 +361,9 @@ async function migrateAsset({
         );
       },
     });
-    const source = Readable.fromWeb(response.body as never);
-    limiter.once('error', () => source.destroy());
-    await dependencies.storeObjectStream(key, source.pipe(limiter), contentType).catch((error) => {
+    // pipeline forwards source errors to the limiter and destroys the source if the limiter fails
+    const body = pipeline(Readable.fromWeb(response.body as never), limiter, () => undefined);
+    await dependencies.storeObjectStream(key, body, contentType).catch((error) => {
       if (error instanceof RemoteAttachmentMigrationError) throw error;
       throw new RemoteAttachmentMigrationError('remote_attachment_storage_unavailable', 503);
     });
