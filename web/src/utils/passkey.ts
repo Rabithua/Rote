@@ -3,39 +3,34 @@ import {
   startAuthentication,
   browserSupportsWebAuthn,
 } from '@simplewebauthn/browser';
-import { get, post, del } from './api';
+import { get, post, publicPost, del } from './api';
+import { authService } from './auth';
 
 export function isPasskeySupported(): boolean {
   return browserSupportsWebAuthn();
 }
 
-export async function registerWithPasskey(data: {
-  username: string;
-  email: string;
-  nickname: string;
-}): Promise<{ user: any; accessToken: string; refreshToken: string }> {
-  // Step 1: validate user data, get passkey options
-  const optionsRes = await post('/auth/register/passkey/options', data);
-  const { options, registrationToken } = optionsRes.data;
-
-  // Step 2: browser WebAuthn ceremony
-  const credential = await startRegistration({ optionsJSON: options });
-
-  // Step 3: verify passkey + create account atomically
-  const verifyRes = await post('/auth/register/passkey/verify', {
-    credential,
-    registrationToken,
-    deviceName: getDeviceName(),
-  });
-
-  return verifyRes.data;
-}
-
 export async function registerPasskey(): Promise<boolean> {
+  const accessToken = authService.getAccessToken();
+  const accountId = accessToken && authService.getUserInfoFromToken(accessToken)?.userId;
+  function assertCurrentAccount() {
+    const currentToken = authService.getAccessToken();
+    if (
+      !accountId ||
+      !currentToken ||
+      authService.getUserInfoFromToken(currentToken)?.userId !== accountId
+    ) {
+      throw new DOMException('passkey_account_changed', 'AbortError');
+    }
+  }
+
+  assertCurrentAccount();
   const res = await post('/auth/passkey/register/options', {});
   const { options } = res.data;
+  assertCurrentAccount();
 
   const credential = await startRegistration({ optionsJSON: options });
+  assertCurrentAccount();
 
   await post('/auth/passkey/register/verify', {
     credential,
@@ -51,14 +46,14 @@ export async function authenticateWithPasskey(): Promise<{
   refreshToken: string;
 }> {
   // Get authentication options from backend
-  const res = await post('/auth/passkey/authenticate/options', {});
+  const res = await publicPost('/auth/passkey/authenticate/options', {});
   const { options, challengeKey } = res.data;
 
   // Trigger browser WebAuthn UI
   const credential = await startAuthentication({ optionsJSON: options });
 
   // Verify with backend and get tokens
-  const verifyRes = await post('/auth/passkey/authenticate/verify', {
+  const verifyRes = await publicPost('/auth/passkey/authenticate/verify', {
     credential,
     challengeKey,
   });
@@ -69,6 +64,39 @@ export async function authenticateWithPasskey(): Promise<{
 export async function listPasskeys() {
   const res = await get('/auth/passkey');
   return res.data;
+}
+
+// 删除账户确认：以当前用户的 Passkey 断言换取一次性删除授予令牌
+export async function confirmDeletionWithPasskey(): Promise<string> {
+  const accessToken = authService.getAccessToken();
+  const accountId = accessToken && authService.getUserInfoFromToken(accessToken)?.userId;
+  function assertCurrentAccount() {
+    const currentToken = authService.getAccessToken();
+    if (
+      !accountId ||
+      !currentToken ||
+      authService.getUserInfoFromToken(currentToken)?.userId !== accountId
+    ) {
+      throw new DOMException('passkey_account_changed', 'AbortError');
+    }
+  }
+
+  assertCurrentAccount();
+  const res = await post('/auth/passkey/delete/options', {});
+  const { options } = res.data;
+  assertCurrentAccount();
+
+  const credential = await startAuthentication({ optionsJSON: options });
+  assertCurrentAccount();
+
+  const verifyRes = await post('/auth/passkey/delete/verify', { credential });
+  return verifyRes.data.deleteGrant as string;
+}
+
+// 仅本地开发：直接换取删除授予令牌（后端在生产环境返回 404）
+export async function fetchMockDeleteGrant(): Promise<string> {
+  const res = await post('/users/me/delete-grant/mock', {});
+  return res.data.deleteGrant as string;
 }
 
 export async function deletePasskey(id: string) {

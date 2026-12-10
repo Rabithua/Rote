@@ -50,7 +50,7 @@ import UserPermissionsDialog from './UserPermissionsDialog';
 interface User {
   id: string;
   username: string;
-  email: string;
+  email: string | null;
   nickname: string | null;
   avatar: string | null;
   role: string;
@@ -74,7 +74,11 @@ interface UsersResponse {
 type SortField = 'createdAt' | 'username' | 'email';
 type SortOrder = 'asc' | 'desc';
 
-export default function UsersTab() {
+interface UsersTabProps {
+  onSavingChange?: (saving: boolean) => void;
+}
+
+export default function UsersTab({ onSavingChange }: UsersTabProps) {
   const { t } = useTranslation('translation', { keyPrefix: 'pages.admin.users' });
   const profile = useProfile();
   const [searchQuery, setSearchQuery] = useState('');
@@ -428,6 +432,7 @@ export default function UsersTab() {
         user={permissionUser}
         onClose={() => setPermissionUser(null)}
         canManage={isSuperAdmin}
+        onSavingChange={onSavingChange}
       />
     </Card>
   );

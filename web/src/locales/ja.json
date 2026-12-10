@@ -4,7 +4,11 @@
       "poem": "",
       "headingBefore": "",
       "headingAfter": " のようなノートリポジトリ 🤔",
-      "linksItems": ["ログイン", "", "GitHub"],
+      "linksItems": [
+        "ログイン",
+        "",
+        "GitHub"
+      ],
       "dashboard": "ダッシュボード",
       "star": "スター",
       "fork": "フォーク",
@@ -205,7 +209,9 @@
         "title": "ログイン認証",
         "message": "Rote Web App を Rote iOS App に {{username}} としてログインすることを承認しようとしています",
         "button": "ログインを認証",
-        "switchAccount": "アカウントを切り替える"
+        "switchAccount": "アカウントを切り替える",
+        "switchAction": "切替",
+        "confirmAction": "認証"
       },
       "messages": {
         "loggingIn": "ログイン中...",
@@ -213,17 +219,19 @@
         "backendDown": "バックエンドサービスが利用できません",
         "registering": "登録中...",
         "registerSuccess": "登録成功",
-        "oauthLoginSuccess": "GitHub ログイン成功",
-        "oauthCancelled": "GitHub 認証がキャンセルされました",
+        "oauthLoginSuccess": "ログインしました",
+        "oauthCancelled": "外部アカウントの認証をキャンセルしました",
         "appleLoginSuccess": "Apple ログイン成功",
-        "appleCancelled": "Apple 認証がキャンセルされました"
+        "appleCancelled": "Apple 認証がキャンセルされました",
+        "loginFailed": "ログインできませんでした。入力内容を確認してください。",
+        "tokenNotFound": "ログイン情報の期限が切れました。もう一度ログインしてください。",
+        "registerFailed": "登録できませんでした。もう一度お試しください。"
       },
       "oauth": {
         "or": "または"
       },
       "fields": {
         "username": "ユーザー名",
-        "usernamePlaceholder": "ユーザー名",
         "usernameOrEmail": "ユーザー名またはメールアドレス",
         "usernameOrEmailPlaceholder": "ユーザー名またはメールアドレス",
         "password": "パスワード",
@@ -231,7 +239,8 @@
         "email": "メールアドレス",
         "emailPlaceholder": "someone@mail.com",
         "nickname": "ニックネーム",
-        "nicknamePlaceholder": "ニックネーム"
+        "nicknamePlaceholder": "ニックネーム",
+        "usernamePlaceholder": "ユーザー名"
       },
       "buttons": {
         "login": "ログイン",
@@ -247,7 +256,6 @@
         "backendIssue": "バックエンドサービスの問題",
         "dockerDeployment": "Docker デプロイメントを使用している場合、バックエンドコンテナの構築に数分かかる場合があります。後でページを更新してください。"
       },
-      "usernameRequired": "ユーザー名は必須です",
       "usernameOrEmailRequired": "ユーザー名またはメールアドレスは必須です",
       "usernameMaxLength": "ユーザー名は20文字以内で入力してください",
       "usernameFormat": "ユーザー名は英字、数字、アンダースコア、ハイフンのみ使用できます",
@@ -256,7 +264,7 @@
       "passwordMin": "パスワードは6文字以上で入力してください",
       "passwordMaxLength": "パスワードは128文字以内で入力してください",
       "emailRequired": "メールアドレスは必須です",
-      "emailMaxLength": "メールアドレスは30文字以内で入力してください",
+      "emailMaxLength": "メールアドレスは255文字以内にしてください",
       "emailFormat": "無効なメールアドレス形式です",
       "nicknameRequired": "ニックネームは必須です",
       "nicknameMaxLength": "ニックネームは20文字以内で入力してください",
@@ -269,10 +277,32 @@
         "loginWithPasskey": "パスキーでログイン",
         "loginSuccess": "ログイン成功",
         "loginFailed": "パスキーログインに失敗しました",
-        "registerSuccess": "パスキーの登録に成功しました",
-        "registerFailed": "パスキーの登録に失敗しました",
-        "cancelled": "操作がキャンセルされました",
-        "passwordOptionalHint": "パスワードをスキップして、パスキーで登録できます。"
+        "registerSuccess": "パスキーを追加しました",
+        "registerFailed": "パスキーを追加できませんでした",
+        "accountChanged": "ログイン中のアカウントが変更されました。パスキーを再度追加してください。",
+        "cancelled": "操作がキャンセルされました"
+      },
+      "entry": {
+        "or": "または",
+        "continueWithProvider": "{{provider}} で続ける",
+        "otherWays": "その他の方法",
+        "back": "戻る",
+        "backToLogin": "ログインに戻る",
+        "usernameHint": "半角英数字・アンダースコア・ハイフンの1〜20文字。プロフィールのURLに使用します。",
+        "oauthCreateDescription": "{{provider}} の認証が完了しました。ユーザー名を確認して記録を始めましょう。",
+        "continue": "続ける"
+      },
+      "errors": {
+        "oauthRegistrationExpired": "登録用の認証期限が切れました。もう一度外部アカウントで続けてください。",
+        "oauthRegistrationInvalid": "登録用の認証が無効です。もう一度ログインしてください。",
+        "oauthRegistrationConflict": "この外部アカウントは登録済みです。もう一度ログインしてください。",
+        "registrationDisabled": "現在、新規登録を受け付けていません。",
+        "oauthDisabled": "このログイン方法は無効になっています。別の方法を選んでください。",
+        "passkeyDisabled": "パスキーは無効になっています。別の方法を選んでください。",
+        "usernameUnavailable": "このユーザー名は使用されています。別の名前を選んでください。",
+        "oauthRegistrationFailed": "登録を完了できませんでした。もう一度お試しください。",
+        "registrationInvalid": "登録情報を確認してください。",
+        "emailUnavailable": "このメールアドレスは使用されています。既存のアカウントでログインしてください。"
       }
     },
     "oauthAuthorize": {
@@ -465,7 +495,7 @@
           "change": "パスワード変更",
           "set": "パスワード設定",
           "clear": "パスワード削除",
-          "clearWarning": "パスワードを削除すると、ユーザー名とパスワードを使用したログインができなくなります。事前に少なくとも1つのソーシャルアカウント連携またはパスキー登録が行われていることを確認してください。",
+          "clearWarning": "現在パスワードをクリアできません：パスワードが唯一のサインイン方法のためです。先に外部アカウントを連携するか Passkey を登録すると、クリアできるようになります。",
           "clearConfirmTitle": "パスワード削除の確認",
           "passwordLabel": "現在のパスワード",
           "passwordPlaceholder": "現在のパスワードを入力してください",
@@ -534,9 +564,16 @@
           "confirmTitle": "アカウント削除の確認",
           "warning": "この操作により、アカウントとすべての関連データ（すべてのノート、添付ファイルなど）が永久に削除されます。この操作は取り消せません。十分注意して進めてください。",
           "passwordLabel": "削除を確認するためにパスワードを入力してください",
+          "verifyWithProvider": "{{provider}} で認証して削除",
+          "oauthInitFailed": "{{provider}} の認可URLの取得に失敗しました",
+          "verifyWithPasskey": "Passkey で認証して削除",
+          "verifyWithMock": "モック認証して削除（ローカル開発専用）",
+          "reauthNoneHint": "このアカウントにはパスワードがなく、利用できる認証方式もありません。先に上で外部アカウントを連携するか Passkey を登録してから、削除してください。",
+          "passkeyCancelled": "Passkey 認証をキャンセルしました",
+          "usernamePlaceholder": "ユーザー名",
+          "usernameRequired": "ユーザー名は必須です",
           "passwordPlaceholder": "パスワード",
           "passwordRequired": "パスワードは必須です",
-          "cancel": "キャンセル",
           "confirm": "削除を確認",
           "deleting": "削除中…",
           "success": "アカウントを削除しました",
@@ -1336,6 +1373,11 @@
           "noTokenUsage": "Token 使用記録なし"
         },
         "aiUsage": {
+          "trendTitle": "トークン使用量の推移",
+          "trendDescription": "上海時間で記録済みトークンを日別集計します。未報告分は推計せず、最初と最後の日は一部の時間帯のみの場合があります。",
+          "trendEmpty": "選択した期間の使用量記録はありません。",
+          "trendUnknown": "{{count}} 回の呼び出しでトークン使用量が報告されていません",
+          "trendChartLabel": "日別の合計・入力・出力トークンの折れ線グラフです。左右の矢印キーで各日の詳細を確認できます。",
           "viewDetails": "詳細を見る",
           "title": "AI 使用量",
           "totalUsage": "合計トークン",
@@ -1391,6 +1433,14 @@
         "frontendUrlDescription": "フロントエンドアクセスURL、RSSフィードでノートリンクを生成するために使用",
         "icpRecord": "ICP記録番号",
         "icpRecordDescription": "ウェブサイトICP記録番号、例：京ICP备12345678号",
+        "customMetaTags": {
+          "title": "カスタム Meta タグ",
+          "description": "リンクのプレビューやサイトの確認に使う Meta タグを貼り付けられます。保存すると、通常のページと共有ページの初期 HTML に追加されます。",
+          "placeholder": "<meta name=\"twitter:creator\" content=\"@your_handle\">\n<meta property=\"og:image\" content=\"https://example.com/cover.png\">",
+          "invalid": "Meta タグを確認してください。各タグには name または property のいずれかと content が必要です。組み込みタグは予約されています。",
+          "forbidden": "カスタム Meta タグを変更できるのはスーパー管理者のみです",
+          "tooLarge": "カスタム Meta タグは 8 KiB 以下にしてください"
+        },
         "customHeadScripts": {
           "title": "カスタム Head スクリプト",
           "description": "1つ以上の script タグを設定できます。保存後、ページを再読み込みすると反映されます。",
@@ -1516,15 +1566,14 @@
         "allowUploadFileDesc": "ユーザーが添付ファイルをアップロードすることを許可するかどうか",
         "defaultUserRole": "デフォルトユーザーロール",
         "defaultUserRolePlaceholder": "デフォルトロールを選択",
-        "defaultUserRoleDescription": "新規登録ユーザーのデフォルトロール。user または moderator のみ選択可能。管理者ロールは手動で割り当てる必要があります。",
-        "roles": {
-          "user": "ユーザー",
-          "moderator": "モデレーター"
-        },
+        "defaultUserRoleDescription": "新規登録ユーザーのデフォルトロール。新規ユーザーは一般ユーザーとして参加し、権限昇格は手動で割り当てる必要があります。",
         "apiRateLimit": "API レート制限",
         "apiRateLimitDescription": "ユーザーまたはIPアドレスごとに許可される1秒あたりの最大リクエスト数。APIの悪用を防ぐために使用されます。最小値は10、デフォルトは100リクエスト/秒です。",
         "maxVideoUploadSizeMB": "動画サイズ上限（MB）",
-        "maxVideoUploadSizeMBDesc": "動画1件あたりの最大アップロードサイズ。最小1MB、既定値は300MBです。"
+        "maxVideoUploadSizeMBDesc": "動画1件あたりの最大アップロードサイズ。最小1MB、既定値は300MBです。",
+        "roles": {
+          "user": "ユーザー"
+        }
       },
       "security": {
         "errors": {
@@ -1537,6 +1586,7 @@
         "requireCertifiedUserForExploreDesc": "有効にすると、認証済みユーザーのみ、公開ノートが探索ページで推奨されます。既存の公開ノートは直接リンクで引き続きアクセス可能です。"
       },
       "hooks": {
+        "channelRemoved": "この通知チャンネルは削除されました。変更は保存されていません。",
         "title": "通知 Hook",
         "description": "新規ユーザーと作成時に公開されたノート向けの管理者通知チャンネルを設定します。",
         "enabled": "管理者通知を有効化",
@@ -1882,7 +1932,7 @@
         "title": "権限管理",
         "description": "ロールのデフォルト権限を制御し、ユーザーごとの上書きを設定します。",
         "readOnlyDescription": "管理者は権限を閲覧できます。変更できるのはスーパー管理者のみです。",
-        "saveRole": "ロールを保存",
+        "saving": "保存中…",
         "saveSuccess": "ロール権限を保存しました",
         "saveFailed": "ロール権限の保存に失敗しました：{{error}}",
         "unknownError": "不明なエラー",
@@ -1900,14 +1950,6 @@
           "user": {
             "label": "ユーザー",
             "description": "新規登録ユーザーが継承するデフォルト権限です。"
-          },
-          "moderator": {
-            "label": "モデレーター",
-            "description": "モデレーターが継承するデフォルト権限です。"
-          },
-          "admin": {
-            "label": "管理者",
-            "description": "管理者が継承するデフォルト権限です。"
           }
         },
         "capabilities": {
@@ -1932,10 +1974,26 @@
           "title": "{{username}} の権限",
           "description": "ユーザーの上書きはロールのデフォルトより優先されます。継承を選ぶと上書きを削除します。",
           "close": "閉じる",
-          "save": "保存",
           "saveSuccess": "ユーザー権限を保存しました",
           "saveFailed": "ユーザー権限の保存に失敗しました：{{error}}"
         }
+      },
+      "autosave": {
+        "description": "変更は自動保存されます。数値は Enter キーを押すか、入力欄からフォーカスを外すと保存されます。",
+        "saving": "保存中…",
+        "saved": "保存済み",
+        "failed": "保存に失敗しました：{{error}}",
+        "retry": "再試行",
+        "invalidRateLimit": "10 以上の整数を入力してください。",
+        "invalidVideoLimit": "1 MB 以上の整数を入力してください。",
+        "unknownError": "不明なエラー"
+      },
+      "unsavedChanges": {
+        "status": "未保存の変更があります",
+        "title": "未保存の変更があります",
+        "description": "設定の変更はまだ保存されていません。編集を続けて保存するか、変更を破棄して移動してください。",
+        "continueEditing": "編集を続ける",
+        "discardAndLeave": "変更を破棄して移動"
       },
       "save": "保存",
       "saving": "保存中...",

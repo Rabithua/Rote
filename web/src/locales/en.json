@@ -4,7 +4,11 @@
       "poem": "",
       "headingBefore": "A note repository like",
       "headingAfter": " 🤔",
-      "linksItems": ["Login", "", "GitHub"],
+      "linksItems": [
+        "Login",
+        "",
+        "GitHub"
+      ],
       "dashboard": "Dashboard",
       "star": "Stars",
       "fork": "Forks",
@@ -69,7 +73,11 @@
           },
           "debug": {
             "title": "Search trace",
-            "items": ["Tool 1x: rote_search_notes", "Hits: 20", "Finish reason: agent_search_tool"]
+            "items": [
+              "Tool 1x: rote_search_notes",
+              "Hits: 20",
+              "Finish reason: agent_search_tool"
+            ]
           },
           "thinking": {
             "route": {
@@ -201,7 +209,9 @@
         "title": "Authorize Login",
         "message": "You are about to authorize Rote Web App to sign in to Rote iOS App as {{username}}",
         "button": "Authorize Login",
-        "switchAccount": "Switch Account"
+        "switchAccount": "Switch Account",
+        "switchAction": "Switch",
+        "confirmAction": "Authorize"
       },
       "messages": {
         "loggingIn": "Logging in...",
@@ -209,17 +219,19 @@
         "backendDown": "Backend service is unavailable",
         "registering": "Registering...",
         "registerSuccess": "Registration successful",
-        "oauthLoginSuccess": "GitHub login successful",
-        "oauthCancelled": "GitHub authorization cancelled",
+        "oauthLoginSuccess": "Signed in successfully",
+        "oauthCancelled": "Provider authorization cancelled",
         "appleLoginSuccess": "Apple login successful",
-        "appleCancelled": "Apple authorization cancelled"
+        "appleCancelled": "Apple authorization cancelled",
+        "loginFailed": "Sign-in failed. Check your details and try again.",
+        "tokenNotFound": "Your sign-in information expired. Please sign in again.",
+        "registerFailed": "Could not sign up. Please try again."
       },
       "oauth": {
         "or": "OR"
       },
       "fields": {
         "username": "Username",
-        "usernamePlaceholder": "username",
         "usernameOrEmail": "Username or Email",
         "usernameOrEmailPlaceholder": "username or email",
         "password": "Password",
@@ -227,7 +239,8 @@
         "email": "Email",
         "emailPlaceholder": "someone@mail.com",
         "nickname": "Nickname",
-        "nicknamePlaceholder": "nickname"
+        "nicknamePlaceholder": "nickname",
+        "usernamePlaceholder": "Username"
       },
       "buttons": {
         "login": "Login",
@@ -243,7 +256,6 @@
         "backendIssue": "Backend service issue",
         "dockerDeployment": "Using Docker deployment, backend container may take a few minutes to build. Please refresh the page later."
       },
-      "usernameRequired": "Username is required",
       "usernameOrEmailRequired": "Username or email is required",
       "usernameMaxLength": "Username cannot exceed 20 characters",
       "usernameFormat": "Username can only contain letters, numbers, underscores and hyphens",
@@ -252,7 +264,7 @@
       "passwordMin": "Password must be at least 6 characters",
       "passwordMaxLength": "Password cannot exceed 128 characters",
       "emailRequired": "Email is required",
-      "emailMaxLength": "Email cannot exceed 30 characters",
+      "emailMaxLength": "Email cannot exceed 255 characters",
       "emailFormat": "Invalid email format",
       "nicknameRequired": "Nickname is required",
       "nicknameMaxLength": "Nickname cannot exceed 20 characters",
@@ -265,10 +277,32 @@
         "loginWithPasskey": "Login with Passkey",
         "loginSuccess": "Login successful",
         "loginFailed": "Passkey login failed",
-        "registerSuccess": "Passkey registered successfully",
-        "registerFailed": "Passkey registration failed",
-        "cancelled": "Operation cancelled",
-        "passwordOptionalHint": "You can skip the password and register with a passkey."
+        "registerSuccess": "Passkey added",
+        "registerFailed": "Could not add passkey",
+        "accountChanged": "Your signed-in account has changed. Please add the passkey again.",
+        "cancelled": "Operation cancelled"
+      },
+      "entry": {
+        "or": "or",
+        "continueWithProvider": "Continue with {{provider}}",
+        "otherWays": "Other ways",
+        "back": "Back",
+        "backToLogin": "Back to sign in",
+        "usernameHint": "1–20 letters, numbers, underscores, or hyphens. This appears in your profile URL.",
+        "oauthCreateDescription": "You’re connected with {{provider}}. Confirm a username to start writing.",
+        "continue": "Continue"
+      },
+      "errors": {
+        "oauthRegistrationExpired": "Your sign-up authorization expired. Continue with your provider again.",
+        "oauthRegistrationInvalid": "This sign-up authorization is invalid. Please sign in again.",
+        "oauthRegistrationConflict": "This provider account is already registered. Please sign in again.",
+        "registrationDisabled": "Registration is currently closed.",
+        "oauthDisabled": "This sign-in provider is disabled. Choose another way.",
+        "passkeyDisabled": "Passkeys are disabled. Choose another way.",
+        "usernameUnavailable": "That username is taken. Please choose another.",
+        "oauthRegistrationFailed": "Could not complete sign-up. Please try again.",
+        "registrationInvalid": "Please check your sign-up details.",
+        "emailUnavailable": "That email is already in use. Sign in to your existing account."
       }
     },
     "oauthAuthorize": {
@@ -461,7 +495,7 @@
           "change": "Change Password",
           "set": "Set Password",
           "clear": "Clear Password",
-          "clearWarning": "After clearing your password, you will not be able to log in with a username and password. Make sure you have linked at least one social account or registered a passkey first.",
+          "clearWarning": "The password cannot be cleared right now because it is your only remaining sign-in method. Bind a third-party account or register a Passkey first, and you can clear it afterwards.",
           "clearConfirmTitle": "Confirm Clearing Password",
           "passwordLabel": "Current Password",
           "passwordPlaceholder": "Enter current password",
@@ -530,9 +564,16 @@
           "confirmTitle": "Confirm Account Deletion",
           "warning": "This action will permanently delete your account and all related data, including all notes, attachments, etc. This action cannot be undone. Please proceed with caution.",
           "passwordLabel": "Please enter your password to confirm deletion",
+          "verifyWithProvider": "Verify with {{provider}} and delete",
+          "oauthInitFailed": "Failed to get the {{provider}} authorization URL",
+          "verifyWithPasskey": "Verify with Passkey and delete",
+          "verifyWithMock": "Mock verification and delete (local development only)",
+          "reauthNoneHint": "This account has no password and no verification method available. Please bind a third-party account above or register a Passkey first, then return to delete your account.",
+          "passkeyCancelled": "Passkey verification cancelled",
+          "usernamePlaceholder": "Username",
+          "usernameRequired": "Username is required",
           "passwordPlaceholder": "Password",
           "passwordRequired": "Password is required",
-          "cancel": "Cancel",
           "confirm": "Confirm Deletion",
           "deleting": "Deleting…",
           "success": "Account deleted successfully",
@@ -1332,6 +1373,11 @@
           "noTokenUsage": "No token usage yet"
         },
         "aiUsage": {
+          "trendTitle": "Token usage over time",
+          "trendDescription": "Recorded tokens by day in Asia/Shanghai. Unreported usage is not estimated; the first and last days may be partial.",
+          "trendEmpty": "No usage recorded in this period.",
+          "trendUnknown": "Token usage was not reported for {{count}} calls",
+          "trendChartLabel": "Daily total, input, and output tokens. Use the left and right arrow keys to inspect each day.",
           "viewDetails": "View details",
           "title": "AI usage",
           "totalUsage": "Total tokens",
@@ -1387,6 +1433,14 @@
         "frontendUrlDescription": "Frontend access URL, used to generate note links in RSS feeds",
         "icpRecord": "ICP Record Number",
         "icpRecordDescription": "Website ICP record number, e.g., 京ICP备12345678号",
+        "customMetaTags": {
+          "title": "Custom Meta Tags",
+          "description": "Paste meta tags for link previews or site verification. After saving, both site pages and share pages include these tags in their initial HTML.",
+          "placeholder": "<meta name=\"twitter:creator\" content=\"@your_handle\">\n<meta property=\"og:image\" content=\"https://example.com/cover.png\">",
+          "invalid": "Check your meta tags. Each tag must have either name or property, plus content. Built-in tags are reserved.",
+          "forbidden": "Only super admins can change custom meta tags",
+          "tooLarge": "Custom meta tags must not exceed 8 KiB"
+        },
         "customHeadScripts": {
           "title": "Custom Head Scripts",
           "description": "Supports one or more script tags. Refresh the page after saving to apply changes.",
@@ -1512,15 +1566,14 @@
         "allowUploadFileDesc": "Whether to allow users to upload attachments",
         "defaultUserRole": "Default User Role",
         "defaultUserRolePlaceholder": "Select default role",
-        "defaultUserRoleDescription": "Default role for newly registered users. Only user or moderator can be selected. Admin roles must be assigned manually.",
-        "roles": {
-          "user": "User",
-          "moderator": "Moderator"
-        },
+        "defaultUserRoleDescription": "Default role for newly registered users. New signups join as regular users; elevated roles must be assigned manually.",
         "apiRateLimit": "API Rate Limit",
         "apiRateLimitDescription": "Maximum number of requests per second allowed per user or IP address. Used to prevent API abuse. Minimum is 10, default is 100 requests/second.",
         "maxVideoUploadSizeMB": "Video Size Limit (MB)",
-        "maxVideoUploadSizeMBDesc": "Maximum upload size per video. Minimum 1MB, default 300MB."
+        "maxVideoUploadSizeMBDesc": "Maximum upload size per video. Minimum 1MB, default 300MB.",
+        "roles": {
+          "user": "User"
+        }
       },
       "security": {
         "errors": {
@@ -1533,6 +1586,7 @@
         "requireCertifiedUserForExploreDesc": "When enabled, only certified users will have their public notes recommended in the Explore page; existing public notes remain accessible via direct links."
       },
       "hooks": {
+        "channelRemoved": "This notification channel was deleted. Your changes have not been saved.",
         "title": "Notification Hooks",
         "description": "Configure administrator notification channels for new users and notes created as public.",
         "enabled": "Enable Admin Notifications",
@@ -1878,7 +1932,7 @@
         "title": "Permissions",
         "description": "Control role defaults and apply overrides for individual users.",
         "readOnlyDescription": "Administrators can view permissions. Only super administrators can make changes.",
-        "saveRole": "Save Role",
+        "saving": "Saving…",
         "saveSuccess": "Role permissions saved",
         "saveFailed": "Failed to save role permissions: {{error}}",
         "unknownError": "Unknown error",
@@ -1896,14 +1950,6 @@
           "user": {
             "label": "User",
             "description": "Default permissions inherited by newly registered users."
-          },
-          "moderator": {
-            "label": "Moderator",
-            "description": "Default permissions inherited by moderators."
-          },
-          "admin": {
-            "label": "Administrator",
-            "description": "Default permissions inherited by administrators."
           }
         },
         "capabilities": {
@@ -1928,10 +1974,26 @@
           "title": "Permissions for {{username}}",
           "description": "User overrides take precedence over role defaults. Select inherit to remove an override.",
           "close": "Close",
-          "save": "Save",
           "saveSuccess": "User permissions saved",
           "saveFailed": "Failed to save user permissions: {{error}}"
         }
+      },
+      "autosave": {
+        "description": "Changes save automatically. Press Enter or leave a number field to save it.",
+        "saving": "Saving…",
+        "saved": "Saved",
+        "failed": "Save failed: {{error}}",
+        "retry": "Retry",
+        "invalidRateLimit": "Enter an integer of at least 10.",
+        "invalidVideoLimit": "Enter an integer of at least 1 MB.",
+        "unknownError": "Unknown error"
+      },
+      "unsavedChanges": {
+        "status": "Unsaved changes",
+        "title": "You have unsaved changes",
+        "description": "Your settings have not been saved. Continue editing to save them, or discard your changes and leave.",
+        "continueEditing": "Continue editing",
+        "discardAndLeave": "Discard changes and leave"
       },
       "save": "Save",
       "saving": "Saving...",

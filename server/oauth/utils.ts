@@ -113,6 +113,57 @@ export function isPrivateUseRedirectUri(value: string): boolean {
   return Boolean(parsed.hostname || parsed.pathname);
 }
 
+function isLoopbackHostname(hostname: string): boolean {
+  return (
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname === '::1' ||
+    hostname === '[::1]'
+  );
+}
+
+/**
+ * RFC 8252 §7.3: loopback clients bind an ephemeral port per run, so a
+ * registered loopback URI matches on scheme, host, path, and query while the
+ * port may differ. The relaxation is scoped to plain-http loopback redirects;
+ * every other URI keeps requiring an exact match.
+ */
+export function isRegisteredRedirectUri(
+  registeredUris: readonly string[],
+  redirectUri: string
+): boolean {
+  if (registeredUris.includes(redirectUri)) return true;
+
+  let requested: URL;
+  try {
+    requested = new URL(redirectUri);
+  } catch {
+    return false;
+  }
+  // RFC 6749 §3.1.2 forbids fragments in redirect URIs, and userinfo is never
+  // part of a legitimate callback — reject both instead of ignoring them.
+  if (requested.hash || requested.username || requested.password) return false;
+  // RFC 8252 §7.3 port variance is scoped to plain-http loopback redirects.
+  if (requested.protocol !== 'http:') return false;
+  const hostname = requested.hostname.toLowerCase();
+  if (!isLoopbackHostname(hostname)) return false;
+
+  return registeredUris.some((registered) => {
+    let candidate: URL;
+    try {
+      candidate = new URL(registered);
+    } catch {
+      return false;
+    }
+    return (
+      candidate.protocol === requested.protocol &&
+      candidate.hostname.toLowerCase() === hostname &&
+      candidate.pathname === requested.pathname &&
+      candidate.search === requested.search
+    );
+  });
+}
+
 export async function parseFormBody(c: HonoContext): Promise<Record<string, string>> {
   const contentType = c.req.header('content-type') || '';
   if (contentType.includes('application/x-www-form-urlencoded')) {

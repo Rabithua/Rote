@@ -5,7 +5,7 @@ import mergeMessages from '../../accountMerge/messages.json';
 import { parseOAuthMergeRequest } from '../../accountMerge/request';
 import type { User } from '../../drizzle/schema';
 import { authenticateJWT } from '../../middleware/jwtAuth';
-import type { SecurityConfig } from '../../types/config';
+import type { AppleOAuthProviderConfig, SecurityConfig } from '../../types/config';
 import type { HonoContext, HonoVariables } from '../../types/hono';
 import { getConfig } from '../../utils/config';
 import { getUserOAuthBindings, unbindOAuthProvider } from '../../utils/dbMethods';
@@ -15,9 +15,13 @@ import { extractStateData, generateStateToken } from '../../utils/oauth';
 // 导入提供商注册器（这会自动注册所有提供商）
 import '../../utils/oauth/providers';
 import { completeOAuthBinding } from '../../oauthAccounts/binding';
+import { completeOAuthDeleteConfirm } from '../../oauthAccounts/deleteConfirm';
 import { completeOAuthLogin } from '../../oauthAccounts/login';
+import {
+  completeNativeAppleBind,
+  type AppleNativeBindBody,
+} from '../../oauthAccounts/nativeAppleBind';
 import { OAuthUnbindWouldPreventLogin } from '../../oauthAccounts/errors';
-import oauthMessages from '../../oauthAccounts/messages.json';
 import {
   validateRedirectUrl,
   extractOptionalStateData,
@@ -122,14 +126,21 @@ oauthRouter.get('/:provider/bind', authenticateJWT, async (c: HonoContext) => {
 
     // 获取查询参数
     const redirectUrl = validateRedirectUrl(c.req.query('redirect'), '/profile');
+    const iosBind = c.req.query('type') === 'iosbind';
 
     // 生成包含绑定模式的 state token（包含 provider 信息）
-    const state = await generateStateToken({
-      provider: providerName,
-      redirectUrl,
-      bindMode: true,
-      userId: user.id,
-    });
+    // 绑定从设置页发起，用户可能在 provider 授权页停留较久；
+    // iOS 绑定流程的 state 有效期放宽到 15 分钟（登录等其他流程仍为默认 5 分钟）。
+    const state = await generateStateToken(
+      {
+        provider: providerName,
+        redirectUrl,
+        bindMode: true,
+        iosBind,
+        userId: user.id,
+      },
+      iosBind ? { expiresIn: '15m' } : undefined
+    );
 
     // 生成授权 URL
     const authUrl = provider.getAuthUrl(providerConfig, state, redirectUrl);
@@ -147,6 +158,88 @@ oauthRouter.get('/:provider/bind', authenticateJWT, async (c: HonoContext) => {
   } catch (error: any) {
     console.error(`OAuth bind initiation error for ${c.req.param('provider')}:`, error);
     return c.json(createResponse(null, error.message || 'Failed to initiate OAuth bind', 500), 500);
+  }
+});
+
+// 原生 Sign in with Apple 绑定（iOS 客户端直连，免网页授权）
+oauthRouter.post('/apple/bind/native', authenticateJWT, async (c: HonoContext) => {
+  try {
+    const provider = oauthProviderRegistry.getProvider('apple');
+    if (!provider) {
+      return c.json(createResponse(null, `OAuth provider "apple" is not supported`, 404), 404);
+    }
+
+    const user = c.get('user') as User;
+
+    const securityConfig = await getConfig<SecurityConfig>('security');
+    if (!securityConfig?.oauth?.enabled) {
+      throw new Error('OAuth is disabled');
+    }
+    const providerConfig = securityConfig.oauth.providers?.apple as
+      | AppleOAuthProviderConfig
+      | undefined;
+    if (!providerConfig) {
+      throw new Error('OAuth provider "apple" is not configured');
+    }
+    await provider.validateConfig(providerConfig);
+
+    const body = (await c.req.json().catch(() => ({}))) as AppleNativeBindBody;
+    return await completeNativeAppleBind(c, providerConfig, user.id, body);
+  } catch (error: any) {
+    console.error('Native Apple bind error:', error);
+    const status = typeof error?.status === 'number' ? error.status : 500;
+    return c.json(
+      createResponse(null, error.message || 'Native Apple bind failed', status),
+      status
+    );
+  }
+});
+
+// 发起删除确认 OAuth（需要登录；仅限已绑定该提供商的用户）
+oauthRouter.get('/:provider/delete-confirm', authenticateJWT, async (c: HonoContext) => {
+  try {
+    const providerName = c.req.param('provider');
+    const provider = oauthProviderRegistry.getProvider(providerName);
+
+    if (!provider) {
+      return c.json(
+        createResponse(null, `OAuth provider "${providerName}" is not supported`, 404),
+        404
+      );
+    }
+
+    const securityConfig = await getConfig<SecurityConfig>('security');
+    if (!securityConfig?.oauth?.enabled) {
+      throw new Error('OAuth is disabled');
+    }
+    const providerConfig = securityConfig.oauth.providers?.[providerName];
+    if (!providerConfig) {
+      throw new Error(`OAuth provider "${providerName}" is not configured`);
+    }
+    await provider.validateConfig(providerConfig);
+
+    const user = c.get('user') as User;
+    const bindings = await getUserOAuthBindings(user.id);
+    if (!bindings.some((binding) => binding.provider === providerName)) {
+      return c.json(createResponse(null, `This account is not bound to ${providerName}`, 400), 400);
+    }
+
+    const redirectUrl = validateRedirectUrl(c.req.query('redirect'), '/profile/setting');
+
+    const state = await generateStateToken({
+      provider: providerName,
+      redirectUrl,
+      deleteMode: true,
+      userId: user.id,
+    });
+
+    const authUrl = provider.getAuthUrl(providerConfig, state, redirectUrl);
+
+    // 与绑定流程一致：返回 JSON，由前端携带凭证跳转
+    return c.json(createResponse({ redirectUrl: authUrl }, 'Delete confirmation initiated'), 200);
+  } catch (error: any) {
+    console.error(`OAuth delete-confirm initiation error for ${c.req.param('provider')}:`, error);
+    return c.json(createResponse(null, error.message || 'Failed to initiate OAuth', 500), 500);
   }
 });
 
@@ -195,14 +288,15 @@ async function handleOAuthCallback(c: HonoContext, providerName: string): Promis
       error = c.req.query('error');
     }
 
-    // 处理用户取消授权
-    const cancelErrors = ['access_denied', 'user_cancelled_authorize'];
+    // 处理用户取消授权（user_cancelled 为 Apple 回调的错误码）
+    const cancelErrors = ['access_denied', 'user_cancelled_authorize', 'user_cancelled'];
     if (error && cancelErrors.includes(error)) {
       return await handleOAuthCancelled(
         c,
         providerName,
         error,
-        await extractOptionalStateData(state)
+        await extractOptionalStateData(state),
+        state
       );
     }
 
@@ -238,23 +332,31 @@ async function handleOAuthCallback(c: HonoContext, providerName: string): Promis
       return await completeOAuthBinding(c, providerName, oauthUser, stateData);
     }
 
+    const isDeleteConfirmMode = stateData.deleteMode === true && stateData.userId;
+    if (isDeleteConfirmMode) {
+      return await completeOAuthDeleteConfirm(c, providerName, oauthUser, stateData);
+    }
+
     return await completeOAuthLogin(c, providerName, oauthUser, stateData, additionalParams);
   } catch (error: any) {
     console.error(`OAuth callback error for ${providerName}:`, error);
 
     // 尝试从 state 中获取信息（根据提供商的 callbackMethod）
     let stateData: any | null = null;
+    let rawState: string | null = null;
     try {
       const provider = oauthProviderRegistry.getProvider(providerName);
       if (provider?.callbackMethod === 'POST') {
         const body = await c.req.parseBody();
         const state = body.state as string | undefined;
         if (state) {
+          rawState = state;
           stateData = await extractStateData(state);
         }
       } else {
         const state = c.req.query('state');
         if (state) {
+          rawState = state;
           stateData = await extractStateData(state);
         }
       }
@@ -262,7 +364,7 @@ async function handleOAuthCallback(c: HonoContext, providerName: string): Promis
       // 忽略 state 解析错误
     }
 
-    return await handleOAuthError(c, error, providerName, stateData);
+    return await handleOAuthError(c, error, providerName, stateData, rawState);
   }
 }
 
@@ -375,16 +477,6 @@ oauthRouter.delete('/:provider/bind', authenticateJWT, async (c: HonoContext) =>
     const hasBinding = existingBindings.some((binding) => binding.provider === providerName);
     if (!hasBinding) {
       return c.json(createResponse(null, `您尚未绑定 ${providerName} 账户`, 400), 400);
-    }
-
-    // 检查解绑后是否还有其他登录方式
-    const otherBindings = existingBindings.filter((binding) => binding.provider !== providerName);
-    const hasPassword = fullUser.passwordhash && fullUser.salt;
-    const hasOtherBindings = otherBindings.length > 0;
-
-    // 如果没有密码且没有其他绑定，解绑后将无法登录
-    if (!hasPassword && !hasOtherBindings) {
-      return c.json(createResponse(null, oauthMessages.unbindWouldPreventLogin, 400), 400);
     }
 
     // 解绑 OAuth 提供商

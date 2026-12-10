@@ -281,6 +281,48 @@
       "when": 1793422564367,
       "tag": "0039_oauth_merge_authorizations",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1793973268754,
+      "tag": "0040_confused_riptide",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1794416457634,
+      "tag": "0041_wandering_tide",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1794417827433,
+      "tag": "0042_bright_shore",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1794552376000,
+      "tag": "0043_flatten_user_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1794576925959,
+      "tag": "0045_lean_devos",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1794663835617,
+      "tag": "0046_puzzling_marvex",
+      "breakpoints": true
     }
   ]
 }

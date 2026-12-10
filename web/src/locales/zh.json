@@ -4,7 +4,11 @@
       "poem": "采菊东篱下，悠然见南山",
       "headingBefore": "一个看起来不太一样的",
       "headingAfter": " 🤔",
-      "linksItems": ["登录", "", "GitHub"],
+      "linksItems": [
+        "登录",
+        "",
+        "GitHub"
+      ],
       "dashboard": "仪表盘",
       "star": "Stars",
       "fork": "Forks",
@@ -61,11 +65,19 @@
           "backToBottom": "回到底部",
           "scope": {
             "title": "范围",
-            "items": ["关键词：性格、决策、社交、情绪、反思", "内容类型：笔记", "归档范围：全部"]
+            "items": [
+              "关键词：性格、决策、社交、情绪、反思",
+              "内容类型：笔记",
+              "归档范围：全部"
+            ]
           },
           "debug": {
             "title": "检索过程",
-            "items": ["工具 1 次：rote_search_notes", "命中数：20", "结束原因：agent_search_tool"]
+            "items": [
+              "工具 1 次：rote_search_notes",
+              "命中数：20",
+              "结束原因：agent_search_tool"
+            ]
           },
           "thinking": {
             "route": {
@@ -106,7 +118,13 @@
         "error": "检测到后端错误，正在跳转到设置页面",
         "notInitialized": "系统未初始化，正在跳转到设置页面"
       },
-      "typewriterTexts": ["个人笔记库", "碎碎念本子", "私人朋友圈", "个人频道", "微型博客"],
+      "typewriterTexts": [
+        "个人笔记库",
+        "碎碎念本子",
+        "私人朋友圈",
+        "个人频道",
+        "微型博客"
+      ],
       "subtitle": "开放API，记录的姿势不止一种🤩，支持Self-Hosted，对自己的数据掌握主动权，来去自由，没有数据绑架🙅🏻",
       "iosAppTooltip": {
         "title": "想要加入 iOS 测试版吗？",
@@ -191,7 +209,9 @@
         "title": "授权登录",
         "message": "你将授权 Rote Web App 以 {{username}} 的身份登录 Rote iOS App",
         "button": "授权登录",
-        "switchAccount": "切换账号"
+        "switchAccount": "切换账号",
+        "switchAction": "切换",
+        "confirmAction": "授权"
       },
       "messages": {
         "loggingIn": "登录中...",
@@ -199,17 +219,19 @@
         "backendDown": "后端服务不可用",
         "registering": "注册中...",
         "registerSuccess": "注册成功",
-        "oauthLoginSuccess": "GitHub 登录成功",
-        "oauthCancelled": "已取消 GitHub 授权",
+        "oauthLoginSuccess": "第三方账号登录成功",
+        "oauthCancelled": "已取消第三方账号授权",
         "appleLoginSuccess": "Apple 登录成功",
-        "appleCancelled": "已取消 Apple 授权"
+        "appleCancelled": "已取消 Apple 授权",
+        "loginFailed": "登录失败，请检查账号信息后重试。",
+        "tokenNotFound": "登录信息已失效，请重新登录。",
+        "registerFailed": "注册失败，请重试。"
       },
       "oauth": {
         "or": "或"
       },
       "fields": {
         "username": "用户名",
-        "usernamePlaceholder": "用户名",
         "usernameOrEmail": "用户名或邮箱",
         "usernameOrEmailPlaceholder": "用户名或邮箱",
         "password": "密码",
@@ -217,7 +239,8 @@
         "email": "邮箱",
         "emailPlaceholder": "someone@mail.com",
         "nickname": "昵称",
-        "nicknamePlaceholder": "昵称"
+        "nicknamePlaceholder": "昵称",
+        "usernamePlaceholder": "用户名"
       },
       "buttons": {
         "login": "登录",
@@ -233,7 +256,6 @@
         "backendIssue": "后端服务出现问题",
         "dockerDeployment": "使用Docker部署，后端容器可能需要几分钟构建，请稍后刷新页面"
       },
-      "usernameRequired": "请输入用户名",
       "usernameOrEmailRequired": "请输入用户名或邮箱",
       "usernameMaxLength": "用户名不能超过20个字符",
       "usernameFormat": "用户名只能包含字母、数字、下划线和连字符",
@@ -242,7 +264,7 @@
       "passwordMin": "密码长度至少6位",
       "passwordMaxLength": "密码最长128位",
       "emailRequired": "请输入邮箱",
-      "emailMaxLength": "邮箱最长30位",
+      "emailMaxLength": "邮箱最长255位",
       "emailFormat": "请输入正确的邮箱格式",
       "nicknameRequired": "请输入昵称",
       "nicknameMaxLength": "昵称最长20位",
@@ -252,13 +274,35 @@
         "setup": "设置通行密钥",
         "skip": "暂不设置",
         "settingUp": "设置中...",
-        "loginWithPasskey": "使用通行密钥登录",
+        "loginWithPasskey": "使用 Passkey 登录",
         "loginSuccess": "登录成功",
         "loginFailed": "通行密钥登录失败",
-        "registerSuccess": "通行密钥注册成功",
-        "registerFailed": "通行密钥注册失败",
-        "cancelled": "操作已取消",
-        "passwordOptionalHint": "可以跳过密码设置，使用通行密钥注册。"
+        "registerSuccess": "通行密钥已添加",
+        "registerFailed": "添加通行密钥失败",
+        "accountChanged": "登录账号已变更，请重新添加通行密钥。",
+        "cancelled": "操作已取消"
+      },
+      "entry": {
+        "or": "或者",
+        "continueWithProvider": "使用 {{provider}} 继续",
+        "otherWays": "其他方式",
+        "back": "返回",
+        "backToLogin": "返回登录",
+        "usernameHint": "1–20 位字母、数字、下划线或连字符，用于你的个人主页。",
+        "oauthCreateDescription": "{{provider}} 授权已完成，确认用户名即可开始记录。",
+        "continue": "继续"
+      },
+      "errors": {
+        "oauthRegistrationExpired": "注册授权已过期，请重新使用第三方账号继续。",
+        "oauthRegistrationInvalid": "注册授权无效，请重新登录。",
+        "oauthRegistrationConflict": "该第三方账号已完成注册，请重新登录。",
+        "registrationDisabled": "当前站点暂未开放注册。",
+        "oauthDisabled": "此第三方登录方式已关闭，请选择其他方式。",
+        "passkeyDisabled": "通行密钥已关闭，请选择其他方式。",
+        "usernameUnavailable": "这个用户名已被使用，请换一个。",
+        "oauthRegistrationFailed": "未能完成注册，请重试。",
+        "registrationInvalid": "请检查填写的注册资料。",
+        "emailUnavailable": "这个邮箱已被使用，请登录已有账号。"
       }
     },
     "oauthAuthorize": {
@@ -451,7 +495,7 @@
           "change": "修改密码",
           "set": "设置密码",
           "clear": "清除密码",
-          "clearWarning": "清除密码后，您将无法使用账号密码登录。请确保您已绑定至少一个第三方账号或注册了通行密钥。",
+          "clearWarning": "当前无法清除密码：密码是您唯一的登录方式。请先绑定第三方账号或注册通行密钥，之后即可清除。",
           "clearConfirmTitle": "确认清除密码",
           "passwordLabel": "当前密码",
           "passwordPlaceholder": "请输入当前密码",
@@ -520,9 +564,16 @@
           "confirmTitle": "确认删除账户",
           "warning": "此操作将永久删除您的账户和所有相关数据，包括所有笔记、附件等。此操作不可恢复，请谨慎操作。",
           "passwordLabel": "请输入您的密码以确认删除",
+          "verifyWithProvider": "通过 {{provider}} 验证并删除",
+          "oauthInitFailed": "获取 {{provider}} 授权链接失败",
+          "verifyWithPasskey": "使用 Passkey 验证并删除",
+          "verifyWithMock": "模拟验证并删除（仅本地开发）",
+          "reauthNoneHint": "此账户未设置密码，也没有可用的验证方式。请先在上方绑定第三方账号或注册通行密钥，之后再回来删除账户。",
+          "passkeyCancelled": "已取消 Passkey 验证",
+          "usernamePlaceholder": "用户名",
+          "usernameRequired": "请输入用户名",
           "passwordPlaceholder": "密码",
           "passwordRequired": "请输入密码",
-          "cancel": "取消",
           "confirm": "确认删除",
           "deleting": "删除中…",
           "success": "账户已删除",
@@ -1322,6 +1373,11 @@
           "noTokenUsage": "暂无 Token 使用记录"
         },
         "aiUsage": {
+          "trendTitle": "Token 用量趋势",
+          "trendDescription": "按上海时区汇总已记录的 Token；未上报用量不估算，首尾日期可能仅覆盖部分时段。",
+          "trendEmpty": "所选时段暂无用量记录。",
+          "trendUnknown": "{{count}} 次调用未上报 Token 用量",
+          "trendChartLabel": "每日总量、输入和输出 Token 折线图，可用左右方向键查看日期详情。",
           "title": "AI 用量",
           "totalUsage": "总用量（Token）",
           "usage": "用量（Token）",
@@ -1377,6 +1433,14 @@
         "frontendUrlDescription": "前端访问地址，用于生成 RSS Feed 中的笔记链接",
         "icpRecord": "ICP 备案号",
         "icpRecordDescription": "网站备案号，如：京ICP备12345678号",
+        "customMetaTags": {
+          "title": "自定义 Meta 标签",
+          "description": "粘贴用于链接预览或站点验证的 Meta 标签。保存后，普通页面和分享页返回的 HTML 都会包含这些标签。",
+          "placeholder": "<meta name=\"twitter:creator\" content=\"@your_handle\">\n<meta property=\"og:image\" content=\"https://example.com/cover.png\">",
+          "invalid": "请检查 Meta 标签。每个标签需要 name 或 property，以及 content，且不能使用站点内置标签。",
+          "forbidden": "只有超级管理员可以修改自定义 Meta 标签",
+          "tooLarge": "自定义 Meta 标签不能超过 8 KiB"
+        },
         "customHeadScripts": {
           "title": "自定义 Head 脚本",
           "description": "支持一个或多个 script 标签，保存后刷新页面生效。",
@@ -1502,15 +1566,14 @@
         "allowUploadFileDesc": "是否允许用户上传附件",
         "defaultUserRole": "默认用户角色",
         "defaultUserRolePlaceholder": "选择默认角色",
-        "defaultUserRoleDescription": "新注册用户的默认角色。只能选择普通用户或版主，管理员角色需要手动分配。",
-        "roles": {
-          "user": "普通用户",
-          "moderator": "版主"
-        },
+        "defaultUserRoleDescription": "新注册用户的默认角色。新用户一律以普通用户身份加入，提权需手动分配。",
         "apiRateLimit": "API 速率限制",
         "apiRateLimitDescription": "每个用户或 IP 地址每秒允许的最大请求数。用于防止 API 滥用。最小值为 10，默认值为 100 请求/秒。",
         "maxVideoUploadSizeMB": "视频大小上限（MB）",
-        "maxVideoUploadSizeMBDesc": "单个视频允许上传的最大大小，最小值为 1MB，默认值为 300MB。"
+        "maxVideoUploadSizeMBDesc": "单个视频允许上传的最大大小，最小值为 1MB，默认值为 300MB。",
+        "roles": {
+          "user": "普通用户"
+        }
       },
       "security": {
         "errors": {
@@ -1523,6 +1586,7 @@
         "requireCertifiedUserForExploreDesc": "开启后，只有已认证用户的公开笔记才会被推荐到「探索」页面；已公开的笔记仍可通过链接访问。"
       },
       "hooks": {
+        "channelRemoved": "该通知渠道已被删除，当前更改尚未保存。",
         "title": "通知 Hook",
         "description": "配置管理员通知渠道，用于新用户和创建时即公开的笔记。",
         "enabled": "启用管理员通知",
@@ -1868,7 +1932,7 @@
         "title": "权限管理",
         "description": "分别控制角色默认权限，并为单个用户设置覆盖规则。",
         "readOnlyDescription": "管理员可以查看权限配置，只有超级管理员可以修改。",
-        "saveRole": "保存角色",
+        "saving": "保存中…",
         "saveSuccess": "角色权限已保存",
         "saveFailed": "保存角色权限失败：{{error}}",
         "unknownError": "未知错误",
@@ -1886,14 +1950,6 @@
           "user": {
             "label": "普通用户",
             "description": "新注册普通用户默认继承这些权限。"
-          },
-          "moderator": {
-            "label": "版主",
-            "description": "版主默认继承这些权限。"
-          },
-          "admin": {
-            "label": "管理员",
-            "description": "管理员默认继承这些权限。"
           }
         },
         "capabilities": {
@@ -1918,10 +1974,26 @@
           "title": "{{username}} 的权限",
           "description": "用户覆盖规则优先于角色默认权限；选择继承可移除覆盖规则。",
           "close": "关闭",
-          "save": "保存",
           "saveSuccess": "用户权限已保存",
           "saveFailed": "保存用户权限失败：{{error}}"
         }
+      },
+      "autosave": {
+        "description": "更改会自动保存；数值填写完成后按 Enter 或移开焦点保存。",
+        "saving": "保存中…",
+        "saved": "已保存",
+        "failed": "保存失败：{{error}}",
+        "retry": "重试",
+        "invalidRateLimit": "请输入不小于 10 的整数。",
+        "invalidVideoLimit": "请输入不小于 1 的整数（MB）。",
+        "unknownError": "未知错误"
+      },
+      "unsavedChanges": {
+        "status": "有未保存的更改",
+        "title": "设置尚未保存",
+        "description": "你修改的设置还没有保存。可以继续编辑并保存，或放弃更改后离开。",
+        "continueEditing": "继续编辑",
+        "discardAndLeave": "放弃更改并离开"
       },
       "save": "保存",
       "saving": "保存中...",
