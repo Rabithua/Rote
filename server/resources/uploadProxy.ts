@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { Transform, Readable } from 'node:stream';
+import { Transform, Readable, pipeline } from 'node:stream';
 import type { SecurityConfig } from '../types/config';
 import { getGlobalConfig } from '../utils/config';
 import { storeObjectStream } from '../utils/r2';
@@ -92,7 +92,8 @@ export async function uploadDerivedObject(token: string, request: Request): Prom
   });
   await storeObjectStream(
     payload.key,
-    Readable.fromWeb(request.body as never).pipe(limiter),
+    // pipeline forwards a source error (client abort) to the limiter; .pipe() would leave it unhandled
+    pipeline(Readable.fromWeb(request.body as never), limiter, () => undefined),
     payload.contentType
   );
 }
