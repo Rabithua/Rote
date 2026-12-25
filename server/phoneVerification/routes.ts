@@ -2,15 +2,24 @@ import { Hono } from 'hono';
 import { RateLimiterMemory } from 'rate-limiter-flexible';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
+import { AuthenticationPolicyError } from '../authentication/policy';
 import { users } from '../drizzle/schema';
+import { assertContentAllowed } from '../moderation/service';
 import type { HonoContext, HonoVariables } from '../types/hono';
 import db from '../utils/drizzle';
 import { createResponse, getClientIp } from '../utils/main';
 import { checkSmsVerifyCode, sendSmsVerifyCode, verifyCarrierMobile } from './aliyunDypns';
 import { getPhoneVerificationConfig } from './config';
 import { PhoneVerificationError } from './errors';
+import { authenticateWithVerifiedPhone, registerAccountWithVerifiedPhone } from './phoneAuth';
 import { requiresPhoneVerificationForRequest } from './region';
-import { hashPhone, issuePhoneVerifyToken, maskPhone, normalizeCnPhone } from './tokens';
+import {
+  hashPhone,
+  issuePhoneVerifyToken,
+  maskPhone,
+  normalizeCnPhone,
+  verifyPhoneVerifyToken,
+} from './tokens';
 
 const smsSendIpLimiter = new RateLimiterMemory({ points: 10, duration: 60 * 60 });
 const smsSendPhoneLimiter = new RateLimiterMemory({ points: 1, duration: 60 });
@@ -19,13 +28,17 @@ const smsVerifyIpLimiter = new RateLimiterMemory({ points: 30, duration: 15 * 60
 const smsVerifyPhoneLimiter = new RateLimiterMemory({ points: 8, duration: 15 * 60 });
 const carrierVerifyIpLimiter = new RateLimiterMemory({ points: 20, duration: 15 * 60 });
 
+const intentSchema = z.enum(['register', 'login']).optional();
+
 const carrierVerifyBodyZod = z.object({
   phoneNumber: z.string().min(1, 'Phone number is required').max(32),
   accessCode: z.string().min(1, 'Access code is required').max(4096),
+  intent: intentSchema,
 });
 
 const smsSendBodyZod = z.object({
   phoneNumber: z.string().min(1, 'Phone number is required').max(32),
+  intent: intentSchema,
 });
 
 const smsVerifyBodyZod = z.object({
@@ -34,6 +47,16 @@ const smsVerifyBodyZod = z.object({
     .string()
     .trim()
     .regex(/^\d{4,8}$/, '验证码格式不正确'),
+  intent: intentSchema,
+});
+
+const phoneAuthenticateBodyZod = z.object({
+  phoneVerifyToken: z.string().min(1, 'Phone verification token is required').max(2048),
+});
+
+const phoneRegisterBodyZod = z.object({
+  phoneVerifyToken: z.string().min(1, 'Phone verification token is required').max(2048),
+  username: z.string().min(1, 'Username is required').max(20),
 });
 
 async function consumeOrRateLimit(limiter: RateLimiterMemory, key: string, message: string) {
@@ -68,6 +91,12 @@ phoneVerificationRouter.onError((error, c: HonoContext) => {
       error.status
     );
   }
+  if (error instanceof AuthenticationPolicyError) {
+    return c.json(
+      { ...createResponse(null, error.message, error.status), errorCode: error.code },
+      error.status
+    );
+  }
   throw error;
 });
 
@@ -77,6 +106,7 @@ phoneVerificationRouter.get('/status', (c: HonoContext) => {
   return c.json(
     createResponse({
       enabled: config.enabled,
+      loginEnabled: config.enabled,
       required: requiresPhoneVerificationForRequest(c),
       methods: {
         carrier: config.carrierEnabled,
@@ -113,7 +143,9 @@ phoneVerificationRouter.post('/verify/carrier', async (c: HonoContext) => {
 
   const normalizedPhone = normalizeCnPhone(parsed.data.phoneNumber);
   const phoneHash = hashPhone(normalizedPhone, config.hashPepper);
-  await assertPhoneAvailable(phoneHash);
+  if ((parsed.data.intent ?? 'register') === 'register') {
+    await assertPhoneAvailable(phoneHash);
+  }
 
   const passed = await verifyCarrierMobile(config, {
     phoneNumber: normalizedPhone,
@@ -157,7 +189,9 @@ phoneVerificationRouter.post('/sms/send', async (c: HonoContext) => {
 
   const normalizedPhone = normalizeCnPhone(parsed.data.phoneNumber);
   const phoneHash = hashPhone(normalizedPhone, config.hashPepper);
-  await assertPhoneAvailable(phoneHash);
+  if ((parsed.data.intent ?? 'register') === 'register') {
+    await assertPhoneAvailable(phoneHash);
+  }
 
   await consumeOrRateLimit(smsSendIpLimiter, getClientIp(c), '请求过于频繁，请稍后再试');
   await consumeOrRateLimit(smsSendPhoneLimiter, phoneHash, '发送过于频繁，请稍后再试');
@@ -208,7 +242,10 @@ phoneVerificationRouter.post('/sms/verify', async (c: HonoContext) => {
     throw new PhoneVerificationError('phone_sms_code_invalid', '验证码错误或已过期', 400);
   }
 
-  await assertPhoneAvailable(phoneHash);
+  if ((parsed.data.intent ?? 'register') === 'register') {
+    await assertPhoneAvailable(phoneHash);
+  }
+
   const issued = await issuePhoneVerifyToken({ normalizedPhone, method: 'sms' });
   return c.json(
     createResponse({
@@ -219,6 +256,58 @@ phoneVerificationRouter.post('/sms/verify', async (c: HonoContext) => {
     }),
     200
   );
+});
+
+phoneVerificationRouter.post('/authenticate', async (c: HonoContext) => {
+  c.header('Cache-Control', 'no-store');
+  const config = getPhoneVerificationConfig();
+  if (!config.enabled) {
+    throw new PhoneVerificationError('phone_verification_disabled', '手机号验证服务未启用', 503);
+  }
+
+  const parsed = phoneAuthenticateBodyZod.safeParse(await c.req.json().catch(() => ({})));
+  if (!parsed.success) {
+    throw new PhoneVerificationError('phone_verification_required', '请先完成手机号验证', 400);
+  }
+
+  const claims = await verifyPhoneVerifyToken(parsed.data.phoneVerifyToken);
+  const result = await authenticateWithVerifiedPhone(claims);
+  return c.json(
+    createResponse(
+      result.status === 'registration_required'
+        ? { ...result, phoneVerifyToken: parsed.data.phoneVerifyToken }
+        : result,
+      result.status === 'authenticated' ? 'Login successful' : 'Registration required'
+    ),
+    200
+  );
+});
+
+phoneVerificationRouter.post('/register', async (c: HonoContext) => {
+  c.header('Cache-Control', 'no-store');
+  const config = getPhoneVerificationConfig();
+  if (!config.enabled) {
+    throw new PhoneVerificationError('phone_verification_disabled', '手机号验证服务未启用', 503);
+  }
+
+  const parsed = phoneRegisterBodyZod.safeParse(await c.req.json().catch(() => ({})));
+  if (!parsed.success) {
+    throw new PhoneVerificationError(
+      'phone_number_invalid',
+      parsed.error.issues[0]?.message || '请求参数无效',
+      400
+    );
+  }
+
+  const claims = await verifyPhoneVerifyToken(parsed.data.phoneVerifyToken);
+  await assertContentAllowed({
+    scene: 'profile',
+    texts: [parsed.data.username],
+    ip: getClientIp(c),
+  });
+
+  const session = await registerAccountWithVerifiedPhone(claims, parsed.data.username);
+  return c.json(createResponse(session, 'Registration successful'), 201);
 });
 
 export default phoneVerificationRouter;

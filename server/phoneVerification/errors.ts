@@ -4,6 +4,7 @@ export type PhoneVerificationErrorCode =
   | 'phone_verification_invalid_token'
   | 'phone_number_invalid'
   | 'phone_already_registered'
+  | 'phone_username_unavailable'
   | 'phone_carrier_verify_failed'
   | 'phone_carrier_unavailable'
   | 'phone_sms_send_failed'

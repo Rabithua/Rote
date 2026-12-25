@@ -6,6 +6,7 @@ import {
 } from '../settings/adminSecrets';
 import { parseSecuritySettingsUpdate, readSecuritySettings } from '../settings/securitySettings';
 import { buildSignedRpcParams, percentEncode } from './aliyunDypns';
+import { isChinaMainlandIp, parseIpv4ToUint32 } from './cnIp';
 import { resolvePhoneVerificationConfig } from './config';
 import { shouldRequirePhoneVerification } from './region';
 import { hashPhone, maskPhone, normalizeCnPhone } from './tokens';
@@ -165,5 +166,20 @@ describe('phoneVerification helpers', () => {
     ).toBe('real-sk');
     const redacted = readSecuritySettings(existing);
     expect(redacted.phoneVerification?.accessKeySecret).toBe('********');
+  });
+
+  it('detects China mainland IPv4 addresses offline without external calls', () => {
+    expect(parseIpv4ToUint32('114.114.114.114')).toBe(0x72727272);
+    expect(parseIpv4ToUint32('::ffff:223.5.5.5')).toBe(0xdf050505);
+    expect(parseIpv4ToUint32('invalid')).toBeNull();
+    // Well-known Mainland China public DNS / ISP IPs
+    expect(isChinaMainlandIp('223.5.5.5')).toBe(true); // Aliyun DNS (CN)
+    expect(isChinaMainlandIp('119.29.29.29')).toBe(true); // DNSPod (CN)
+    expect(isChinaMainlandIp('::ffff:114.114.114.114')).toBe(true);
+    // Well-known non-CN & private IPs
+    expect(isChinaMainlandIp('8.8.8.8')).toBe(false);
+    expect(isChinaMainlandIp('1.1.1.1')).toBe(false);
+    expect(isChinaMainlandIp('127.0.0.1')).toBe(false);
+    expect(isChinaMainlandIp('local')).toBe(false);
   });
 });

@@ -1,4 +1,6 @@
 import type { HonoContext } from '../types/hono';
+import { getClientIp } from '../utils/main';
+import { isChinaMainlandIp } from './cnIp';
 import { getPhoneVerificationConfig, type PhoneVerificationMode } from './config';
 
 export interface RegionEvaluationInput {
@@ -48,7 +50,7 @@ export function readRequestIpCountry(c: HonoContext): string | null {
     const normalized = normalizeIpCountry(candidate);
     if (normalized) return normalized;
   }
-  return null;
+  return isChinaMainlandIp(getClientIp(c)) ? 'CN' : null;
 }
 
 export function requiresPhoneVerificationForRequest(

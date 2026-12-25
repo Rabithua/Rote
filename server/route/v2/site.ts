@@ -240,6 +240,7 @@ siteRouter.get('/status', async (c: HonoContext) => {
           nativeLogin: true,
           phoneVerification: {
             enabled: phoneConfig.enabled,
+            loginEnabled: phoneConfig.enabled,
             methods: {
               carrier: phoneConfig.carrierEnabled,
               sms: phoneConfig.smsEnabled,
