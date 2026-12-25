@@ -12,6 +12,7 @@
 
 html {
   text-autospace: normal;
+  scrollbar-gutter: stable;
 
   @media (width >=40rem) {
     font-size: 110%;

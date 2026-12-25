@@ -120,7 +120,7 @@ export default function AdminDashboard() {
         <UpdateBanner />
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col divide-y">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col divide-y">
         {/* Tab 导航 */}
         <div className="noScrollBar flex shrink-0 divide-x overflow-x-scroll">
           <Button
