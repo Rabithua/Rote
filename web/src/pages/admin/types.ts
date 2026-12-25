@@ -37,7 +37,9 @@ export interface SystemConfig {
     allowCustomReactions?: boolean;
     contentModeration?: {
       enabled: boolean;
+      builtinCategories?: Array<'violence_weapons' | 'politics' | 'pornography' | 'illegal_black'>;
       blockWords: string[];
+      allowWords?: string[];
       checkPublicNotes: boolean;
       checkProfile: boolean;
       checkReactions: boolean;

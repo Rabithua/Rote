@@ -1,44 +1,63 @@
 import { desc, gte, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { contentModerationLogs } from '../drizzle/schema';
-import type { SecurityConfig } from '../types/config';
+import type { BuiltinLexiconCategory, SecurityConfig } from '../types/config';
 import { getConfig } from '../utils/config';
 import db from '../utils/drizzle';
+import {
+  BUILTIN_LEXICON_VERSION,
+  getBuiltinLexiconCatalog,
+  isBuiltinLexiconCategory,
+} from './lexicon';
 import {
   DEFAULT_BLOCK_WORDS,
   DEFAULT_CONTENT_MODERATION_CONFIG,
   findBlockedWord,
+  findBlockedWordWithConfig,
+  getActiveModerationWordCount,
   isCustomReactionAllowed,
   normalizeTextForModeration,
   resolveContentModerationConfig,
+  type ModerationCategory,
+  type ModerationHit,
   type ModerationScene,
 } from './policy';
 
 export {
+  BUILTIN_LEXICON_VERSION,
   DEFAULT_BLOCK_WORDS,
   DEFAULT_CONTENT_MODERATION_CONFIG,
   findBlockedWord,
+  findBlockedWordWithConfig,
+  getActiveModerationWordCount,
+  getBuiltinLexiconCatalog,
   isCustomReactionAllowed,
   normalizeTextForModeration,
   resolveContentModerationConfig,
+  type ModerationCategory,
+  type ModerationHit,
   type ModerationScene,
 };
 
 export async function recordModerationBlock(params: {
   scene: ModerationScene;
   matchedWord: string;
+  categoryLabel?: string;
   excerpt: string;
   userId?: string | null;
   username?: string | null;
   ip?: string | null;
 }) {
   try {
+    const formattedMatch = params.categoryLabel
+      ? `[${params.categoryLabel}] ${params.matchedWord}`
+      : params.matchedWord;
     await db.insert(contentModerationLogs).values({
       userId: params.userId ?? null,
       username: params.username?.slice(0, 120) ?? null,
       ip: params.ip?.slice(0, 128) ?? null,
       scene: params.scene,
-      matchedWord: params.matchedWord.slice(0, 120),
+      matchedWord: formattedMatch.slice(0, 120),
       excerpt: params.excerpt.slice(0, 240),
       action: 'blocked',
     });
@@ -61,12 +80,17 @@ export async function assertContentAllowed(params: {
   if (params.scene === 'profile' && !config.checkProfile) return;
   if (params.scene === 'reaction' && !config.checkReactions) return;
 
-  const hit = findBlockedWord(params.texts, config.blockWords);
+  const hit = findBlockedWordWithConfig(params.texts, {
+    builtinCategories: config.builtinCategories,
+    blockWords: config.blockWords,
+    allowWords: config.allowWords,
+  });
   if (!hit) return;
 
   await recordModerationBlock({
     scene: params.scene,
     matchedWord: hit.matchedWord,
+    categoryLabel: hit.categoryLabel,
     excerpt: hit.excerpt,
     userId: params.user?.id ?? null,
     username: params.user?.username ?? null,
@@ -78,18 +102,43 @@ export async function assertContentAllowed(params: {
   });
 }
 
-export async function testContentModeration(text: string, overrideWords?: string[]) {
+export async function testContentModeration(
+  text: string,
+  overrides?: {
+    blockWords?: string[];
+    builtinCategories?: BuiltinLexiconCategory[];
+    allowWords?: string[];
+  }
+) {
   const securityConfig = await getConfig<SecurityConfig>('security');
   const config = resolveContentModerationConfig(securityConfig);
-  const words = Array.isArray(overrideWords)
-    ? overrideWords.map((w) => w.trim()).filter(Boolean)
-    : config.blockWords;
 
-  const hit = findBlockedWord([text], words);
+  const blockWords = Array.isArray(overrides?.blockWords)
+    ? overrides.blockWords.map((w) => w.trim()).filter(Boolean)
+    : config.blockWords;
+  const builtinCategories = Array.isArray(overrides?.builtinCategories)
+    ? Array.from(new Set(overrides.builtinCategories.filter(isBuiltinLexiconCategory)))
+    : config.builtinCategories;
+  const allowWords = Array.isArray(overrides?.allowWords)
+    ? overrides.allowWords.map((w) => w.trim()).filter(Boolean)
+    : config.allowWords;
+
+  const start = performance.now();
+  const hit = findBlockedWordWithConfig([text], {
+    builtinCategories,
+    blockWords,
+    allowWords,
+  });
+  const durationMs = Math.round((performance.now() - start) * 100) / 100;
+  const checkedWordCount = getActiveModerationWordCount({ builtinCategories, blockWords });
+
   return {
     blocked: Boolean(hit),
     matchedWord: hit?.matchedWord ?? null,
-    checkedWordCount: words.length,
+    category: hit?.category ?? null,
+    categoryLabel: hit?.categoryLabel ?? null,
+    checkedWordCount,
+    durationMs,
     enabled: config.enabled,
   };
 }

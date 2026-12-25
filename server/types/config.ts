@@ -54,9 +54,17 @@ export interface PasskeyConfig {
   origin?: string; // defaults to frontendUrl
 }
 
+export type BuiltinLexiconCategory =
+  | 'violence_weapons'
+  | 'politics'
+  | 'pornography'
+  | 'illegal_black';
+
 export interface ContentModerationConfig {
   enabled: boolean;
+  builtinCategories?: BuiltinLexiconCategory[];
   blockWords: string[];
+  allowWords?: string[];
   checkPublicNotes: boolean;
   checkProfile: boolean;
   checkReactions: boolean;

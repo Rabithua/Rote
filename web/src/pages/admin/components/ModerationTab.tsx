@@ -13,6 +13,15 @@ import { toast } from 'sonner';
 import useSWR, { useSWRConfig } from 'swr';
 import type { SystemConfig } from '../types';
 
+type BuiltinLexiconCategory = 'violence_weapons' | 'politics' | 'pornography' | 'illegal_black';
+
+interface BuiltinLexiconCategoryInfo {
+  id: BuiltinLexiconCategory;
+  label: string;
+  description: string;
+  wordCount: number;
+}
+
 interface ModerationLogItem {
   id: string;
   userId: string | null;
@@ -31,10 +40,17 @@ interface ModerationLogsPayload {
   todayCount: number;
   config: {
     enabled: boolean;
+    builtinCategories: BuiltinLexiconCategory[];
     blockWords: string[];
+    allowWords: string[];
     checkPublicNotes: boolean;
     checkProfile: boolean;
     checkReactions: boolean;
+  };
+  lexicon?: {
+    version: string;
+    categories: BuiltinLexiconCategoryInfo[];
+    activeWordCount: number;
   };
 }
 
@@ -50,6 +66,28 @@ const SCENE_LABELS: Record<ModerationLogItem['scene'], string> = {
   profile: '用户资料',
   reaction: '互动表情',
 };
+
+const DEFAULT_BUILTIN_CATEGORIES: BuiltinLexiconCategory[] = [
+  'violence_weapons',
+  'politics',
+  'pornography',
+  'illegal_black',
+];
+
+function parseWordLines(input: string): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const line of input.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(trimmed);
+    }
+  }
+  return result;
+}
 
 export default function ModerationTab({
   securityConfig,
@@ -71,7 +109,11 @@ export default function ModerationTab({
   const [checkPublicNotes, setCheckPublicNotes] = useState(true);
   const [checkProfile, setCheckProfile] = useState(true);
   const [checkReactions, setCheckReactions] = useState(true);
+  const [builtinCategories, setBuiltinCategories] = useState<BuiltinLexiconCategory[]>(
+    DEFAULT_BUILTIN_CATEGORIES
+  );
   const [wordsText, setWordsText] = useState('');
+  const [allowWordsText, setAllowWordsText] = useState('');
   const [initializedFromServer, setInitializedFromServer] = useState(false);
 
   const [testInput, setTestInput] = useState('');
@@ -79,7 +121,9 @@ export default function ModerationTab({
   const [testResult, setTestResult] = useState<{
     blocked: boolean;
     matchedWord: string | null;
+    categoryLabel: string | null;
     checkedWordCount: number;
+    durationMs?: number;
   } | null>(null);
 
   useEffect(() => {
@@ -89,24 +133,39 @@ export default function ModerationTab({
     setCheckPublicNotes(resolved.checkPublicNotes);
     setCheckProfile(resolved.checkProfile);
     setCheckReactions(resolved.checkReactions);
+    setBuiltinCategories(
+      Array.isArray(resolved.builtinCategories)
+        ? resolved.builtinCategories
+        : DEFAULT_BUILTIN_CATEGORIES
+    );
     setWordsText(resolved.blockWords.join('\n'));
+    setAllowWordsText((resolved.allowWords ?? []).join('\n'));
     setInitializedFromServer(true);
   }, [securityConfig?.contentModeration, moderationData?.config, initializedFromServer]);
 
-  const parsedWords = useMemo(() => {
-    const seen = new Set<string>();
-    const result: string[] = [];
-    for (const line of wordsText.split(/\r?\n/)) {
-      const trimmed = line.trim();
-      if (!trimmed) continue;
-      const key = trimmed.toLowerCase();
-      if (!seen.has(key)) {
-        seen.add(key);
-        result.push(trimmed);
+  const parsedWords = useMemo(() => parseWordLines(wordsText), [wordsText]);
+  const parsedAllowWords = useMemo(() => parseWordLines(allowWordsText), [allowWordsText]);
+
+  const lexiconCategories = moderationData?.lexicon?.categories ?? [];
+
+  const activeBuiltinWordCount = useMemo(() => {
+    const selected = new Set(builtinCategories);
+    return lexiconCategories.reduce(
+      (sum, category) => (selected.has(category.id) ? sum + category.wordCount : sum),
+      0
+    );
+  }, [builtinCategories, lexiconCategories]);
+
+  const totalActiveWordCount = activeBuiltinWordCount + parsedWords.length;
+
+  const toggleBuiltinCategory = (categoryId: BuiltinLexiconCategory, checked: boolean) => {
+    setBuiltinCategories((prev) => {
+      if (checked) {
+        return prev.includes(categoryId) ? prev : [...prev, categoryId];
       }
-    }
-    return result;
-  }, [wordsText]);
+      return prev.filter((id) => id !== categoryId);
+    });
+  };
 
   const handleSave = async () => {
     setIsSaving(true);
@@ -116,7 +175,9 @@ export default function ModerationTab({
         config: {
           contentModeration: {
             enabled,
+            builtinCategories,
             blockWords: parsedWords,
+            allowWords: parsedAllowWords,
             checkPublicNotes,
             checkProfile,
             checkReactions,
@@ -145,7 +206,9 @@ export default function ModerationTab({
     try {
       const res = await post('/admin/moderation/test', {
         text: testInput,
+        builtinCategories,
         blockWords: parsedWords,
+        allowWords: parsedAllowWords,
       });
       setTestResult(res.data);
     } catch (error: any) {
@@ -166,12 +229,13 @@ export default function ModerationTab({
                 内容安全与合规审计
               </CardTitle>
               <CardDescription className="mt-1">
-                管理公开内容敏感词前置过滤词库，并实时查看拦截审计日志（私密笔记不受拦截；自定义文字
+                内置轻量 DFA
+                分级词库与自定义黑白名单，仅校验公开内容与资料（私密笔记不受拦截；自定义文字
                 Reaction 开关位于「系统设置」页）。
               </CardDescription>
             </div>
-            <div className="flex items-center gap-2">
-              <Badge variant="outline">生效词条：{parsedWords.length}</Badge>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline">生效词条：{totalActiveWordCount.toLocaleString()}</Badge>
               <Badge variant="secondary">今日拦截：{moderationData?.todayCount ?? 0}</Badge>
               <Badge variant="secondary">累计拦截：{moderationData?.total ?? 0}</Badge>
             </div>
@@ -180,13 +244,13 @@ export default function ModerationTab({
         <Divider />
 
         <CardContent className="space-y-6 pt-5">
-          {/* 1. 敏感词前置过滤配置 */}
+          {/* 1. 敏感词前置过滤与词库配置 */}
           <div className="space-y-4 rounded-lg border p-4">
             <div className="flex items-center justify-between gap-4">
               <div className="space-y-1">
                 <Label className="text-base">启用敏感词前置过滤</Label>
                 <p className="text-muted-foreground text-sm">
-                  开启后在公开发布前自动归一化校验（忽略大小写、空格与零宽字符），命中即拒绝写入并留存审计日志。
+                  开启后在公开发布前自动归一化校验（全半角、大小写、空格与零宽字符），命中即拒绝写入并留存审计日志。
                 </p>
               </div>
               <Switch checked={enabled} onCheckedChange={setEnabled} />
@@ -219,21 +283,82 @@ export default function ModerationTab({
               </div>
             </div>
 
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="moderation-words">敏感词词库（每行一个词，保存后立即生效）</Label>
-                <span className="text-muted-foreground text-xs">
-                  当前共 {parsedWords.length} 个去重词条
-                </span>
+            {/* 内置合规分类词库 */}
+            {lexiconCategories.length > 0 && (
+              <div className="space-y-2.5 pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label className="text-sm font-medium">
+                    内置合规词库（按需启用，共 {activeBuiltinWordCount.toLocaleString()} 词生效）
+                  </Label>
+                  {moderationData?.lexicon?.version && (
+                    <span className="text-muted-foreground text-xs">
+                      词库版本 {moderationData.lexicon.version} · DFA 引擎
+                    </span>
+                  )}
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {lexiconCategories.map((category) => {
+                    const checked = builtinCategories.includes(category.id);
+                    return (
+                      <div
+                        key={category.id}
+                        className="flex items-start justify-between gap-3 rounded-md border px-3 py-2.5"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-medium">{category.label}</span>
+                            <Badge variant="secondary" className="text-[11px]">
+                              {category.wordCount} 词
+                            </Badge>
+                          </div>
+                          <p className="text-muted-foreground text-xs">{category.description}</p>
+                        </div>
+                        <Switch
+                          checked={checked}
+                          onCheckedChange={(value) => toggleBuiltinCategory(category.id, value)}
+                          disabled={!enabled}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-              <Textarea
-                id="moderation-words"
-                rows={8}
-                value={wordsText}
-                onChange={(e) => setWordsText(e.target.value)}
-                placeholder="每行输入一个敏感词，例如：&#10;违禁测试词&#10;赌博"
-                className="font-mono text-sm"
-              />
+            )}
+
+            {/* 自定义补充黑名单 + 白名单 */}
+            <div className="grid gap-4 pt-1 sm:grid-cols-2">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="moderation-words">自定义补充黑名单（每行一词）</Label>
+                  <span className="text-muted-foreground text-xs">{parsedWords.length} 词</span>
+                </div>
+                <Textarea
+                  id="moderation-words"
+                  rows={5}
+                  value={wordsText}
+                  onChange={(e) => setWordsText(e.target.value)}
+                  placeholder="每行输入一个额外拦截词，例如：&#10;违禁测试词"
+                  className="font-mono text-sm"
+                />
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="moderation-allow-words">
+                    白名单 / 放行词（防误杀，每行一词）
+                  </Label>
+                  <span className="text-muted-foreground text-xs">
+                    {parsedAllowWords.length} 词
+                  </span>
+                </div>
+                <Textarea
+                  id="moderation-allow-words"
+                  rows={5}
+                  value={allowWordsText}
+                  onChange={(e) => setAllowWordsText(e.target.value)}
+                  placeholder="遇到正常用语被误杀时填入短语即可放行，例如：&#10;防范电信诈骗"
+                  className="font-mono text-sm"
+                />
+              </div>
             </div>
 
             <Button onClick={handleSave} disabled={isSaving} className="w-full sm:w-auto">
@@ -241,19 +366,19 @@ export default function ModerationTab({
             </Button>
           </div>
 
-          {/* 3. 在线测试框 */}
+          {/* 2. 在线测试框 */}
           <div className="space-y-3 rounded-lg border p-4">
             <div className="space-y-1">
               <Label className="text-base">敏感词规则在线测试</Label>
               <p className="text-muted-foreground text-sm">
-                现场可输入文本实时验证拦截效果（使用上方当前词库，不会写入正式日志）。
+                实时验证上方词库与白名单的拦截效果（不会写入正式审计日志）。
               </p>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
               <Input
                 value={testInput}
                 onChange={(e) => setTestInput(e.target.value)}
-                placeholder="例如：这是一条包含 违禁测试词 的公开笔记"
+                placeholder="例如：这是一条包含 违禁测试词 或 枪支弹药 的公开笔记"
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
@@ -282,15 +407,26 @@ export default function ModerationTab({
                   <>
                     <ShieldAlert className="size-4 shrink-0" />
                     <span>
-                      已拦截：命中敏感词 <strong>{testResult.matchedWord}</strong>（共检测{' '}
-                      {testResult.checkedWordCount} 个词条）
+                      已拦截：命中{' '}
+                      {testResult.categoryLabel ? `[${testResult.categoryLabel}] ` : ''}
+                      <strong>{testResult.matchedWord}</strong>（共检测{' '}
+                      {testResult.checkedWordCount.toLocaleString()} 词
+                      {typeof testResult.durationMs === 'number'
+                        ? ` · ${testResult.durationMs} ms`
+                        : ''}
+                      ）
                     </span>
                   </>
                 ) : (
                   <>
                     <CheckCircle2 className="size-4 shrink-0" />
                     <span>
-                      检测通过：未命中敏感词（共检测 {testResult.checkedWordCount} 个词条）
+                      检测通过：未命中敏感词（共检测 {testResult.checkedWordCount.toLocaleString()}{' '}
+                      词
+                      {typeof testResult.durationMs === 'number'
+                        ? ` · ${testResult.durationMs} ms`
+                        : ''}
+                      ）
                     </span>
                   </>
                 )}
@@ -298,7 +434,7 @@ export default function ModerationTab({
             )}
           </div>
 
-          {/* 4. 拦截审计日志 */}
+          {/* 3. 拦截审计日志 */}
           <div className="space-y-3 rounded-lg border p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="space-y-0.5">

@@ -1,6 +1,12 @@
 import { SignJWT } from 'jose';
+import { isBuiltinLexiconCategory } from '../moderation/lexicon';
 import { maskOAuthSecretsForAdmin } from './adminSecrets';
-import type { SecurityConfig, SecuritySettings, SecuritySettingsUpdate } from '../types/config';
+import type {
+  BuiltinLexiconCategory,
+  SecurityConfig,
+  SecuritySettings,
+  SecuritySettingsUpdate,
+} from '../types/config';
 
 const signingKeys = ['jwtSecret', 'jwtRefreshSecret', 'sessionSecret'] as const;
 const editableFields = [
@@ -80,7 +86,9 @@ export function parseSecuritySettingsUpdate(value: unknown): SecuritySettingsUpd
     if (!isRecord(cm)) return invalid();
     const allowedCmKeys = new Set([
       'enabled',
+      'builtinCategories',
       'blockWords',
+      'allowWords',
       'checkPublicNotes',
       'checkProfile',
       'checkReactions',
@@ -103,9 +111,43 @@ export function parseSecuritySettingsUpdate(value: unknown): SecuritySettingsUpd
         normalizedWords.push(trimmed);
       }
     }
+
+    let normalizedBuiltinCategories: BuiltinLexiconCategory[] | undefined;
+    if (Object.prototype.hasOwnProperty.call(cm, 'builtinCategories')) {
+      if (!Array.isArray(cm.builtinCategories)) return invalid();
+      const catSet = new Set<BuiltinLexiconCategory>();
+      for (const raw of cm.builtinCategories) {
+        if (!isBuiltinLexiconCategory(raw)) return invalid();
+        catSet.add(raw);
+      }
+      normalizedBuiltinCategories = Array.from(catSet);
+    }
+
+    let normalizedAllowWords: string[] | undefined;
+    if (Object.prototype.hasOwnProperty.call(cm, 'allowWords')) {
+      if (!Array.isArray(cm.allowWords) || cm.allowWords.length > 1000) return invalid();
+      normalizedAllowWords = [];
+      const seenAllow = new Set<string>();
+      for (const raw of cm.allowWords) {
+        if (typeof raw !== 'string') return invalid();
+        const trimmed = raw.trim();
+        if (!trimmed) continue;
+        if (trimmed.length > 100) return invalid();
+        const key = trimmed.toLowerCase();
+        if (!seenAllow.has(key)) {
+          seenAllow.add(key);
+          normalizedAllowWords.push(trimmed);
+        }
+      }
+    }
+
     value.contentModeration = {
       enabled: cm.enabled,
+      ...(normalizedBuiltinCategories !== undefined
+        ? { builtinCategories: normalizedBuiltinCategories }
+        : {}),
       blockWords: normalizedWords,
+      ...(normalizedAllowWords !== undefined ? { allowWords: normalizedAllowWords } : {}),
       checkPublicNotes: cm.checkPublicNotes,
       checkProfile: cm.checkProfile,
       checkReactions: cm.checkReactions,

@@ -1,10 +1,14 @@
 import { saveAiSettings, getStoredAiConfig } from '../../embeddings/configStore';
 import { EmbeddingError } from '../../embeddings/errors';
 import {
+  BUILTIN_LEXICON_VERSION,
+  getActiveModerationWordCount,
+  getBuiltinLexiconCatalog,
   listModerationLogs,
   resolveContentModerationConfig,
   testContentModeration,
 } from '../../moderation/service';
+import { isBuiltinLexiconCategory } from '../../moderation/lexicon';
 import { Hono } from 'hono';
 import { authenticateJWT, optionalJWT, requireSuperAdmin } from '../../middleware/jwtAuth';
 import type {
@@ -556,10 +560,19 @@ adminRouter.get('/moderation/logs', authenticateJWT, requireSuperAdmin, async (c
       listModerationLogs(Number.isFinite(limit) ? limit : 50, Number.isFinite(offset) ? offset : 0),
       getConfig<SecurityConfig>('security'),
     ]);
+    const config = resolveContentModerationConfig(securityConfig);
     return c.json(
       createResponse({
         ...logs,
-        config: resolveContentModerationConfig(securityConfig),
+        config,
+        lexicon: {
+          version: BUILTIN_LEXICON_VERSION,
+          categories: getBuiltinLexiconCatalog(),
+          activeWordCount: getActiveModerationWordCount({
+            builtinCategories: config.builtinCategories,
+            blockWords: config.blockWords,
+          }),
+        },
       }),
       200
     );
@@ -577,7 +590,17 @@ adminRouter.post('/moderation/test', authenticateJWT, requireSuperAdmin, async (
     const blockWords = Array.isArray(body.blockWords)
       ? body.blockWords.filter((item: unknown): item is string => typeof item === 'string')
       : undefined;
-    const result = await testContentModeration(text, blockWords);
+    const builtinCategories = Array.isArray(body.builtinCategories)
+      ? body.builtinCategories.filter(isBuiltinLexiconCategory)
+      : undefined;
+    const allowWords = Array.isArray(body.allowWords)
+      ? body.allowWords.filter((item: unknown): item is string => typeof item === 'string')
+      : undefined;
+    const result = await testContentModeration(text, {
+      blockWords,
+      builtinCategories,
+      allowWords,
+    });
     return c.json(createResponse(result), 200);
   } catch (error: any) {
     console.error('Failed to test content moderation:', error);
