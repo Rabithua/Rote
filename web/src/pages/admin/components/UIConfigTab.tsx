@@ -85,6 +85,21 @@ export default function UIConfigTab({ onDirtyChange, onSavingChange, ...props }:
             onCheckedChange={(checked) => void form.savePolicy(checked)}
           />
         </div>
+        <div className="flex items-center justify-between gap-4">
+          <div className="space-y-0.5">
+            <Label htmlFor="allowCustomReactions">{t('security.allowCustomReactions')}</Label>
+            <p className="text-muted-foreground text-sm">
+              {t('security.allowCustomReactionsDesc')}
+            </p>
+            {feedback('allowCustomReactions')}
+          </div>
+          <Switch
+            id="allowCustomReactions"
+            checked={form.allowCustomReactions}
+            disabled={form.statuses.allowCustomReactions?.state === 'saving'}
+            onCheckedChange={(checked) => void form.saveAllowCustomReactions(checked)}
+          />
+        </div>
         <div className="space-y-2">
           <Label htmlFor="defaultUserRole">{t('ui.defaultUserRole')}</Label>
           <Select

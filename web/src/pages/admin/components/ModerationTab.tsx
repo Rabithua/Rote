@@ -67,9 +67,6 @@ export default function ModerationTab({
     return res.data as ModerationLogsPayload;
   });
 
-  const [allowCustomReactions, setAllowCustomReactions] = useState(
-    securityConfig?.allowCustomReactions === true
-  );
   const [enabled, setEnabled] = useState(true);
   const [checkPublicNotes, setCheckPublicNotes] = useState(true);
   const [checkProfile, setCheckProfile] = useState(true);
@@ -84,10 +81,6 @@ export default function ModerationTab({
     matchedWord: string | null;
     checkedWordCount: number;
   } | null>(null);
-
-  useEffect(() => {
-    setAllowCustomReactions(securityConfig?.allowCustomReactions === true);
-  }, [securityConfig?.allowCustomReactions]);
 
   useEffect(() => {
     const resolved = securityConfig?.contentModeration ?? moderationData?.config;
@@ -121,7 +114,6 @@ export default function ModerationTab({
       await put('/admin/settings', {
         group: 'security',
         config: {
-          allowCustomReactions,
           contentModeration: {
             enabled,
             blockWords: parsedWords,
@@ -174,8 +166,8 @@ export default function ModerationTab({
                 内容安全与合规审计
               </CardTitle>
               <CardDescription className="mt-1">
-                管理自定义文字 Reaction
-                限制、公开内容敏感词前置过滤词库，并实时查看拦截审计日志（私密笔记不受拦截）。
+                管理公开内容敏感词前置过滤词库，并实时查看拦截审计日志（私密笔记不受拦截；自定义文字
+                Reaction 开关位于「系统设置」页）。
               </CardDescription>
             </div>
             <div className="flex items-center gap-2">
@@ -188,19 +180,7 @@ export default function ModerationTab({
         <Divider />
 
         <CardContent className="space-y-6 pt-5">
-          {/* 1. Reaction 安全开关 */}
-          <div className="flex items-center justify-between gap-4 rounded-lg border p-4">
-            <div className="space-y-1">
-              <Label className="text-base">允许自定义文字 Reaction</Label>
-              <p className="text-muted-foreground text-sm">
-                建议关闭。关闭后 Web 端与 iOS App 均仅允许系统预设 Emoji
-                表情，同时自动隐藏存量自定义文字 Reaction（不删库，重新开启即可恢复）。
-              </p>
-            </div>
-            <Switch checked={allowCustomReactions} onCheckedChange={setAllowCustomReactions} />
-          </div>
-
-          {/* 2. 敏感词前置过滤配置 */}
+          {/* 1. 敏感词前置过滤配置 */}
           <div className="space-y-4 rounded-lg border p-4">
             <div className="flex items-center justify-between gap-4">
               <div className="space-y-1">

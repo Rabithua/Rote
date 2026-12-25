@@ -77,6 +77,12 @@ describe('system settings autosave', () => {
       group: 'security',
       config: { requireCertifiedUserForExplore: true },
     });
+    toggle('security.allowCustomReactions');
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith({ allowCustomReactions: true }));
+    expect(put).toHaveBeenLastCalledWith('/admin/settings', {
+      group: 'security',
+      config: { allowCustomReactions: true },
+    });
   });
 
   it('serializes full UI snapshots and never sends an unfinished number', async () => {

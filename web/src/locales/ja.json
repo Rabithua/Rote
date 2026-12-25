@@ -1583,7 +1583,9 @@
         "title": "セキュリティ設定",
         "description": "アカウント認証要件などのセキュリティ関連ポリシーを設定",
         "requireCertifiedUserForExplore": "認証済みユーザーのみ探索ページに表示",
-        "requireCertifiedUserForExploreDesc": "有効にすると、認証済みユーザーのみ、公開ノートが探索ページで推奨されます。既存の公開ノートは直接リンクで引き続きアクセス可能です。"
+        "requireCertifiedUserForExploreDesc": "有効にすると、認証済みユーザーのみ、公開ノートが探索ページで推奨されます。既存の公開ノートは直接リンクで引き続きアクセス可能です。",
+        "allowCustomReactions": "カスタムテキストリアクションを許可",
+        "allowCustomReactionsDesc": "無効にすると、Web と iOS でプリセット絵文字のみ利用可能になり、既存のカスタムテキストリアクションも非表示になります（データは保持されます）。"
       },
       "hooks": {
         "channelRemoved": "この通知チャンネルは削除されました。変更は保存されていません。",

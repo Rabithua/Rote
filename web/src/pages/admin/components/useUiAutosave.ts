@@ -12,11 +12,12 @@ export type UiField =
   | 'defaultUserRole'
   | 'apiRateLimit'
   | 'maxVideoUploadSizeMB';
-export type AutosaveField = UiField | 'requireCertifiedUserForExplore';
+export type AutosaveField = UiField | 'requireCertifiedUserForExplore' | 'allowCustomReactions';
 export type AutosaveStatus = { state: 'saving' | 'saved' | 'error'; error?: string };
 export type UiSettingsUpdate = {
   ui?: SystemConfig['ui'];
   requireCertifiedUserForExplore?: boolean;
+  allowCustomReactions?: boolean;
 };
 interface UiAutosaveOptions {
   uiConfig: SystemConfig['ui'];
@@ -42,19 +43,31 @@ function normalizedUi(config: SystemConfig['ui']): UiConfig {
 function securityPolicy(config: SystemConfig['security']) {
   return config?.requireCertifiedUserForExplore ?? config?.requireVerifiedEmailForExplore ?? false;
 }
+function customReactionsPolicy(config: SystemConfig['security']) {
+  return config?.allowCustomReactions === true;
+}
 export function useUiAutosave(options: UiAutosaveOptions) {
   const { mutate } = useSWRConfig();
   const [ui, setUi] = useState(() => normalizedUi(options.uiConfig));
   const [policy, setPolicy] = useState(() => securityPolicy(options.securityConfig));
+  const [allowCustomReactions, setAllowCustomReactions] = useState(() =>
+    customReactionsPolicy(options.securityConfig)
+  );
   const [statuses, setStatuses] = useState<Partial<Record<AutosaveField, AutosaveStatus>>>({});
   const confirmedUi = useRef(ui);
   const confirmedPolicy = useRef(policy);
-  const source = useRef({ ui: options.uiConfig, policy: securityPolicy(options.securityConfig) });
+  const confirmedAllowCustomReactions = useRef(allowCustomReactions);
+  const source = useRef({
+    ui: options.uiConfig,
+    policy: securityPolicy(options.securityConfig),
+    allowCustomReactions: customReactionsPolicy(options.securityConfig),
+  });
   const queue = useRef<SaveOperation[]>([]);
   const active = useRef(false);
   const inFlightGroup = useRef<'ui' | 'security' | null>(null);
   const pendingUiSource = useRef<UiConfig | null>(null);
   const pendingPolicySource = useRef<boolean | null>(null);
+  const pendingCustomReactionsSource = useRef<boolean | null>(null);
   const failed = useRef<Partial<Record<AutosaveField, SaveOperation>>>({});
   const callbacks = useRef(options);
   callbacks.current = options;
@@ -64,6 +77,7 @@ export function useUiAutosave(options: UiAutosaveOptions) {
     for (const operation of queue.current) {
       if (
         operation.field !== 'requireCertifiedUserForExplore' &&
+        operation.field !== 'allowCustomReactions' &&
         operation.field !== 'apiRateLimit' &&
         operation.field !== 'maxVideoUploadSizeMB'
       ) {
@@ -79,9 +93,17 @@ export function useUiAutosave(options: UiAutosaveOptions) {
     }
     return next;
   };
+  const visibleAllowCustomReactions = (confirmed: boolean) => {
+    let next = confirmed;
+    for (const operation of queue.current) {
+      if (operation.field === 'allowCustomReactions') next = operation.value as boolean;
+    }
+    return next;
+  };
 
   useEffect(() => {
     const nextPolicy = securityPolicy(options.securityConfig);
+    const nextCustomReactions = customReactionsPolicy(options.securityConfig);
     if (!isEqual(source.current.ui, options.uiConfig)) {
       source.current.ui = options.uiConfig;
       const incoming = normalizedUi(options.uiConfig);
@@ -99,6 +121,15 @@ export function useUiAutosave(options: UiAutosaveOptions) {
         setPolicy(visiblePolicy(nextPolicy));
       }
     }
+    if (source.current.allowCustomReactions !== nextCustomReactions) {
+      source.current.allowCustomReactions = nextCustomReactions;
+      if (inFlightGroup.current === 'security')
+        pendingCustomReactionsSource.current = nextCustomReactions;
+      else {
+        confirmedAllowCustomReactions.current = nextCustomReactions;
+        setAllowCustomReactions(visibleAllowCustomReactions(nextCustomReactions));
+      }
+    }
   }, [options.uiConfig, options.securityConfig]);
   const drain = async () => {
     if (active.current) return;
@@ -107,7 +138,10 @@ export function useUiAutosave(options: UiAutosaveOptions) {
     while (queue.current.length) {
       const operation = queue.current.shift()!;
       const { field, value } = operation;
-      inFlightGroup.current = field === 'requireCertifiedUserForExplore' ? 'security' : 'ui';
+      inFlightGroup.current =
+        field === 'requireCertifiedUserForExplore' || field === 'allowCustomReactions'
+          ? 'security'
+          : 'ui';
       let success = false;
       try {
         if (field === 'requireCertifiedUserForExplore') {
@@ -116,6 +150,15 @@ export function useUiAutosave(options: UiAutosaveOptions) {
           confirmedPolicy.current = config.requireCertifiedUserForExplore;
           pendingPolicySource.current = null;
           setPolicy(visiblePolicy(confirmedPolicy.current));
+          callbacks.current.onSaved?.(config);
+        } else if (field === 'allowCustomReactions') {
+          const config = { allowCustomReactions: value as boolean };
+          await put('/admin/settings', { group: 'security', config });
+          confirmedAllowCustomReactions.current = config.allowCustomReactions;
+          pendingCustomReactionsSource.current = null;
+          setAllowCustomReactions(
+            visibleAllowCustomReactions(confirmedAllowCustomReactions.current)
+          );
           callbacks.current.onSaved?.(config);
         } else {
           // Only acknowledged values join this field in a complete UI snapshot.
@@ -136,6 +179,13 @@ export function useUiAutosave(options: UiAutosaveOptions) {
           confirmedPolicy.current = pendingPolicySource.current ?? confirmedPolicy.current;
           pendingPolicySource.current = null;
           setPolicy(visiblePolicy(confirmedPolicy.current));
+        } else if (field === 'allowCustomReactions') {
+          confirmedAllowCustomReactions.current =
+            pendingCustomReactionsSource.current ?? confirmedAllowCustomReactions.current;
+          pendingCustomReactionsSource.current = null;
+          setAllowCustomReactions(
+            visibleAllowCustomReactions(confirmedAllowCustomReactions.current)
+          );
         } else {
           confirmedUi.current = pendingUiSource.current ?? confirmedUi.current;
           pendingUiSource.current = null;
@@ -160,6 +210,7 @@ export function useUiAutosave(options: UiAutosaveOptions) {
   };
   const enqueue = (field: AutosaveField, value: SaveOperation['value']): Promise<boolean> => {
     if (field === 'requireCertifiedUserForExplore') setPolicy(value as boolean);
+    else if (field === 'allowCustomReactions') setAllowCustomReactions(value as boolean);
     else if (field !== 'apiRateLimit' && field !== 'maxVideoUploadSizeMB') {
       setUi((current) => ({ ...current, [field]: value }));
     }
@@ -172,10 +223,12 @@ export function useUiAutosave(options: UiAutosaveOptions) {
   return {
     ui,
     policy,
+    allowCustomReactions,
     statuses,
     isSaving: Object.values(statuses).some((status) => status.state === 'saving'),
     saveUi: <K extends UiField>(field: K, value: UiConfig[K]) => enqueue(field, value),
     savePolicy: (value: boolean) => enqueue('requireCertifiedUserForExplore', value),
+    saveAllowCustomReactions: (value: boolean) => enqueue('allowCustomReactions', value),
     retry: (field: AutosaveField) => {
       const operation = failed.current[field];
       if (operation) void enqueue(operation.field, operation.value);

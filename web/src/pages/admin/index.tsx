@@ -258,11 +258,20 @@ export default function AdminDashboard() {
                   (current) => ({
                     ...current,
                     ...(update.ui ? { ui: update.ui } : {}),
-                    ...(update.requireCertifiedUserForExplore !== undefined
+                    ...(update.requireCertifiedUserForExplore !== undefined ||
+                    update.allowCustomReactions !== undefined
                       ? {
                           security: {
                             ...current?.security,
-                            requireCertifiedUserForExplore: update.requireCertifiedUserForExplore,
+                            ...(update.requireCertifiedUserForExplore !== undefined
+                              ? {
+                                  requireCertifiedUserForExplore:
+                                    update.requireCertifiedUserForExplore,
+                                }
+                              : {}),
+                            ...(update.allowCustomReactions !== undefined
+                              ? { allowCustomReactions: update.allowCustomReactions }
+                              : {}),
                           },
                         }
                       : {}),

@@ -1583,7 +1583,9 @@
         "title": "Security Configuration",
         "description": "Configure security-related policies, such as account certification requirements.",
         "requireCertifiedUserForExplore": "Only allow certified users to appear in Explore",
-        "requireCertifiedUserForExploreDesc": "When enabled, only certified users will have their public notes recommended in the Explore page; existing public notes remain accessible via direct links."
+        "requireCertifiedUserForExploreDesc": "When enabled, only certified users will have their public notes recommended in the Explore page; existing public notes remain accessible via direct links.",
+        "allowCustomReactions": "Allow custom text reactions",
+        "allowCustomReactionsDesc": "When disabled, Web and iOS only allow preset emoji reactions and hide legacy custom text reactions (stored data is preserved and restored when re-enabled)."
       },
       "hooks": {
         "channelRemoved": "This notification channel was deleted. Your changes have not been saved.",
