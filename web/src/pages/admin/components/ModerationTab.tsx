@@ -193,8 +193,8 @@ export default function ModerationTab({
             <div className="space-y-1">
               <Label className="text-base">允许自定义文字 Reaction</Label>
               <p className="text-muted-foreground text-sm">
-                建议关闭。关闭后 Web 端与 iOS App 均仅允许使用系统预设 Emoji 表情，杜绝以自定义文字
-                Reaction 变相评论的风险。
+                建议关闭。关闭后 Web 端与 iOS App 均仅允许系统预设 Emoji
+                表情，同时自动隐藏存量自定义文字 Reaction（不删库，重新开启即可恢复）。
               </p>
             </div>
             <Switch checked={allowCustomReactions} onCheckedChange={setAllowCustomReactions} />

@@ -1,5 +1,7 @@
-import { and, count, desc, eq, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { rotes, users } from '../../drizzle/schema';
+import { isCustomReactionAllowed } from '../../moderation/policy';
+import { presetReactions } from '../../reactions/policy';
 import type { SecurityConfig } from '../../types/config';
 import { getGlobalConfig } from '../config';
 import db from '../drizzle';
@@ -30,6 +32,8 @@ const AUTHOR_QUERY = {
 };
 
 function reactionsQuery(viewerId?: string) {
+  const securityConfig = getGlobalConfig<SecurityConfig>('security');
+  const allowCustom = isCustomReactionAllowed(securityConfig);
   const query: any = {
     with: {
       user: {
@@ -42,8 +46,16 @@ function reactionsQuery(viewerId?: string) {
     },
   };
 
-  if (viewerId) {
+  if (viewerId && !allowCustom) {
+    query.where = (reactionTable: any) =>
+      and(
+        reactionIsVisibleToViewer(reactionTable.userid, viewerId),
+        inArray(reactionTable.type, [...presetReactions])
+      );
+  } else if (viewerId) {
     query.where = (reactionTable: any) => reactionIsVisibleToViewer(reactionTable.userid, viewerId);
+  } else if (!allowCustom) {
+    query.where = (reactionTable: any) => inArray(reactionTable.type, [...presetReactions]);
   }
 
   return query;
