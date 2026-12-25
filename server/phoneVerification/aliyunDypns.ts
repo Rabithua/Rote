@@ -66,11 +66,18 @@ interface AliyunDypnsEnvelope {
     VerifyResult?: string;
     VerifyId?: string;
   };
+  SchemeQueryResultDTO?: {
+    AppEncryptInfo?: string;
+  };
   Model?: {
     VerifyResult?: string;
     BizId?: string;
   };
 }
+
+const SCHEME_CACHE_TTL_MS = 60 * 60 * 1000;
+const schemeSecretCache = new Map<string, { value: string; expiresAt: number }>();
+const schemeSecretInFlight = new Map<string, Promise<string | null>>();
 
 async function callAliyunDypns(
   config: PhoneVerificationConfig,
@@ -196,4 +203,45 @@ export async function checkSmsVerifyCode(
     return false;
   }
   return result.Model?.VerifyResult === 'PASS';
+}
+
+export async function getCarrierSdkInfo(config: PhoneVerificationConfig): Promise<string | null> {
+  if (!config.enabled || !config.carrierEnabled || !config.schemeCode) {
+    return null;
+  }
+
+  const cacheKey = `${config.endpoint}|${config.accessKeyId}|${config.schemeCode}`;
+  const cached = schemeSecretCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value;
+  }
+
+  const existing = schemeSecretInFlight.get(cacheKey);
+  if (existing) {
+    return existing;
+  }
+
+  const task = (async () => {
+    try {
+      const result = await callAliyunDypns(config, 'DescribeVerifyScheme', {
+        SchemeCode: config.schemeCode,
+      });
+      const appEncryptInfo = result.SchemeQueryResultDTO?.AppEncryptInfo?.trim();
+      if (result.Code === 'OK' && appEncryptInfo) {
+        schemeSecretCache.set(cacheKey, {
+          value: appEncryptInfo,
+          expiresAt: Date.now() + SCHEME_CACHE_TTL_MS,
+        });
+        return appEncryptInfo;
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      schemeSecretInFlight.delete(cacheKey);
+    }
+  })();
+
+  schemeSecretInFlight.set(cacheKey, task);
+  return task;
 }

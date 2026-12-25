@@ -8,7 +8,12 @@ import { assertContentAllowed } from '../moderation/service';
 import type { HonoContext, HonoVariables } from '../types/hono';
 import db from '../utils/drizzle';
 import { createResponse, getClientIp } from '../utils/main';
-import { checkSmsVerifyCode, sendSmsVerifyCode, verifyCarrierMobile } from './aliyunDypns';
+import {
+  checkSmsVerifyCode,
+  getCarrierSdkInfo,
+  sendSmsVerifyCode,
+  verifyCarrierMobile,
+} from './aliyunDypns';
 import { getPhoneVerificationConfig } from './config';
 import { PhoneVerificationError } from './errors';
 import { authenticateWithVerifiedPhone, registerAccountWithVerifiedPhone } from './phoneAuth';
@@ -100,18 +105,21 @@ phoneVerificationRouter.onError((error, c: HonoContext) => {
   throw error;
 });
 
-phoneVerificationRouter.get('/status', (c: HonoContext) => {
+phoneVerificationRouter.get('/status', async (c: HonoContext) => {
   c.header('Cache-Control', 'no-store');
   const config = getPhoneVerificationConfig();
+  const carrierSdkInfo =
+    config.enabled && config.carrierEnabled ? await getCarrierSdkInfo(config) : null;
   return c.json(
     createResponse({
       enabled: config.enabled,
       loginEnabled: config.enabled,
       required: requiresPhoneVerificationForRequest(c),
       methods: {
-        carrier: config.carrierEnabled,
+        carrier: config.carrierEnabled && Boolean(carrierSdkInfo),
         sms: config.smsEnabled,
       },
+      carrierSdkInfo: carrierSdkInfo ?? undefined,
       smsResendSeconds: config.smsIntervalSeconds,
       codeLength: config.codeLength,
     }),
