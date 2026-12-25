@@ -47,9 +47,6 @@ export async function getSafeUser(id: string) {
         id: users.id,
         certified: users.emailVerified,
         emailVerified: users.emailVerified,
-        phoneMasked: users.phoneMasked,
-        phoneVerifiedAt: users.phoneVerifiedAt,
-        phoneVerifyMethod: users.phoneVerifyMethod,
         email: users.email,
         username: users.username,
         nickname: users.nickname,
@@ -63,7 +60,17 @@ export async function getSafeUser(id: string) {
       .from(users)
       .where(eq(users.id, id))
       .limit(1);
-    return user ? { ...user, passwordhash: null, salt: null, phoneHash: null } : null;
+    return user
+      ? {
+          ...user,
+          passwordhash: null,
+          salt: null,
+          phoneMasked: null,
+          phoneVerifiedAt: null,
+          phoneVerifyMethod: null,
+          phoneHash: null,
+        }
+      : null;
   } catch (error) {
     throw new DatabaseError(`Failed to get safe user by id: ${id}`, error);
   }
