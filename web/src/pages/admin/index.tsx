@@ -13,6 +13,7 @@ import {
   KeyRound,
   Settings,
   Shield,
+  ShieldCheck,
   Users,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -28,6 +29,7 @@ import UpdateBanner from './components/UpdateBanner';
 import UsersTab from './components/UsersTab';
 import DashboardTab from './components/DashboardTab';
 import HooksConfigTab from './components/HooksConfigTab';
+import ModerationTab from './components/ModerationTab';
 import UnsavedSettingsDialog from './settings/UnsavedSettingsDialog';
 import { useAdminNavigationGuard } from './settings/useAdminNavigationGuard';
 import { useAdminSettingsDrafts } from './settings/useAdminSettingsDrafts';
@@ -48,7 +50,16 @@ export default function AdminDashboard() {
   const isNavigationLocked =
     isSaving || permissionsSaving || autosaveSaving || userPermissionsSaving;
   const [activeTab, setActiveTab] = useState<
-    'ai' | 'dashboard' | 'hooks' | 'oauth' | 'permissions' | 'site' | 'storage' | 'ui' | 'users'
+    | 'ai'
+    | 'dashboard'
+    | 'hooks'
+    | 'moderation'
+    | 'oauth'
+    | 'permissions'
+    | 'site'
+    | 'storage'
+    | 'ui'
+    | 'users'
   >('dashboard');
 
   const {
@@ -186,6 +197,15 @@ export default function AdminDashboard() {
             <Shield className="size-4" />
             {t('tabs.oauth')}
           </Button>
+          <Button
+            variant={activeTab === 'moderation' ? 'default' : 'ghost'}
+            onClick={() => navigation.requestTabChange('moderation')}
+            disabled={isNavigationLocked}
+            className="flex items-center gap-2 rounded-none"
+          >
+            <ShieldCheck className="size-4" />
+            {t('tabs.moderation', '内容安全')}
+          </Button>
         </div>
 
         <fieldset disabled={isSaving} className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -302,6 +322,16 @@ export default function AdminDashboard() {
             <div id="admin-settings-scroll" className="min-h-0 flex-1 overflow-y-auto">
               <UsersTab onSavingChange={setUserPermissionsSaving} />
             </div>
+          )}
+
+          {/* 内容安全与合规审计 */}
+          {activeTab === 'moderation' && (
+            <ModerationTab
+              securityConfig={securityConfig}
+              isSaving={isSaving}
+              setIsSaving={setIsSaving}
+              onMutate={mutate}
+            />
           )}
 
           {/* 权限管理 */}

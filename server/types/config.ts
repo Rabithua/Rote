@@ -54,6 +54,14 @@ export interface PasskeyConfig {
   origin?: string; // defaults to frontendUrl
 }
 
+export interface ContentModerationConfig {
+  enabled: boolean;
+  blockWords: string[];
+  checkPublicNotes: boolean;
+  checkProfile: boolean;
+  checkReactions: boolean;
+}
+
 export interface SecurityConfig {
   jwtSecret: string;
   jwtRefreshSecret: string;
@@ -64,6 +72,10 @@ export interface SecurityConfig {
   requireCertifiedUserForExplore?: boolean;
   // TODO: 下下次更新移除 requireVerifiedEmailForExplore 旧配置键兼容。
   requireVerifiedEmailForExplore?: boolean;
+  // 是否允许已登录用户输入自定义文字 Reaction（关闭后仅允许预设 Emoji）
+  allowCustomReactions?: boolean;
+  // 公开内容敏感词前置过滤配置
+  contentModeration?: ContentModerationConfig;
   // OAuth 配置
   oauth?: OAuthConfig;
   // Passkey 配置

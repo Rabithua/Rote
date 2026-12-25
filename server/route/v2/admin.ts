@@ -1,5 +1,10 @@
 import { saveAiSettings, getStoredAiConfig } from '../../embeddings/configStore';
 import { EmbeddingError } from '../../embeddings/errors';
+import {
+  listModerationLogs,
+  resolveContentModerationConfig,
+  testContentModeration,
+} from '../../moderation/service';
 import { Hono } from 'hono';
 import { authenticateJWT, optionalJWT, requireSuperAdmin } from '../../middleware/jwtAuth';
 import type {
@@ -541,6 +546,44 @@ adminRouter.post(
     }
   }
 );
+
+// 获取内容审核拦截审计日志（管理员）
+adminRouter.get('/moderation/logs', authenticateJWT, requireSuperAdmin, async (c: HonoContext) => {
+  try {
+    const limit = Number(c.req.query('limit') || 50);
+    const offset = Number(c.req.query('offset') || 0);
+    const [logs, securityConfig] = await Promise.all([
+      listModerationLogs(Number.isFinite(limit) ? limit : 50, Number.isFinite(offset) ? offset : 0),
+      getConfig<SecurityConfig>('security'),
+    ]);
+    return c.json(
+      createResponse({
+        ...logs,
+        config: resolveContentModerationConfig(securityConfig),
+      }),
+      200
+    );
+  } catch (error: any) {
+    console.error('Failed to get moderation logs:', error);
+    return c.json(createResponse(null, 'Failed to get moderation logs'), 500);
+  }
+});
+
+// 管理员实时测试敏感词过滤
+adminRouter.post('/moderation/test', authenticateJWT, requireSuperAdmin, async (c: HonoContext) => {
+  try {
+    const body = await c.req.json().catch(() => ({}));
+    const text = typeof body.text === 'string' ? body.text : '';
+    const blockWords = Array.isArray(body.blockWords)
+      ? body.blockWords.filter((item: unknown): item is string => typeof item === 'string')
+      : undefined;
+    const result = await testContentModeration(text, blockWords);
+    return c.json(createResponse(result), 200);
+  } catch (error: any) {
+    console.error('Failed to test content moderation:', error);
+    return c.json(createResponse(null, 'Failed to test content moderation'), 500);
+  }
+});
 
 // 刷新配置缓存（测试专用）
 adminRouter.post('/refresh-cache', authenticateJWT, requireSuperAdmin, async (c: HonoContext) => {

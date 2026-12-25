@@ -61,6 +61,9 @@ export function mayToggleReaction({
   return isAuthenticated || isAllowedAnonymousType || hasOwnReaction;
 }
 
-export function mayCreateCustomReaction(isAuthenticated: boolean): boolean {
-  return isAuthenticated;
+export function mayCreateCustomReaction(
+  isAuthenticated: boolean,
+  allowCustomReactions = false
+): boolean {
+  return isAuthenticated && allowCustomReactions;
 }

@@ -34,6 +34,14 @@ export interface SystemConfig {
     requireCertifiedUserForExplore?: boolean;
     // TODO: 下下次更新移除 requireVerifiedEmailForExplore 旧配置键兼容。
     requireVerifiedEmailForExplore?: boolean;
+    allowCustomReactions?: boolean;
+    contentModeration?: {
+      enabled: boolean;
+      blockWords: string[];
+      checkPublicNotes: boolean;
+      checkProfile: boolean;
+      checkReactions: boolean;
+    };
     oauth?: {
       enabled?: boolean;
       providers?: Record<string, any>;

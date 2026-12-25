@@ -1401,3 +1401,32 @@ export type GiftCampaign = typeof giftCampaigns.$inferSelect;
 export type NewGiftCampaign = typeof giftCampaigns.$inferInsert;
 export type GiftCode = typeof giftCodes.$inferSelect;
 export type NewGiftCode = typeof giftCodes.$inferInsert;
+
+export const contentModerationLogs = pgTable(
+  'content_moderation_logs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('userId'),
+    username: varchar('username', { length: 120 }),
+    ip: varchar('ip', { length: 128 }),
+    scene: varchar('scene', { length: 40 })
+      .$type<'public_note' | 'profile' | 'reaction'>()
+      .notNull(),
+    matchedWord: varchar('matchedWord', { length: 120 }).notNull(),
+    excerpt: varchar('excerpt', { length: 240 }).notNull().default(''),
+    action: varchar('action', { length: 40 }).notNull().default('blocked'),
+    createdAt: timestamp('createdAt', { withTimezone: true, precision: 6 }).notNull().defaultNow(),
+  },
+  (table) => ({
+    userFk: foreignKey({
+      columns: [table.userId],
+      foreignColumns: [users.id],
+      name: 'content_moderation_logs_user_id_users_id_fk',
+    }).onDelete('set null'),
+    createdAtIdx: index('content_moderation_logs_created_at_idx').on(table.createdAt),
+    sceneIdx: index('content_moderation_logs_scene_idx').on(table.scene, table.createdAt),
+  })
+);
+
+export type ContentModerationLog = typeof contentModerationLogs.$inferSelect;
+export type NewContentModerationLog = typeof contentModerationLogs.$inferInsert;

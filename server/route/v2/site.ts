@@ -19,6 +19,7 @@ import {
 import { createResponse } from '../../utils/main';
 import { generateSitemapXML } from '../../utils/sitemap';
 import { billingConfig } from '../../billing/runtimeConfig';
+import { isCustomReactionAllowed } from '../../moderation/service';
 import { getReleaseVersion } from '../../release/releaseVersion';
 
 // 站点数据相关路由
@@ -237,10 +238,11 @@ siteRouter.get('/status', async (c: HonoContext) => {
       // 时间戳
       timestamp: new Date().toISOString(),
 
-      // 前端通用配置（来自 main.json）
+      // 前端通用配置（来自 main.json + 安全策略）
       frontendConfig: {
         preReactions: mainJson.preReactions,
         anonymousPreReactions: mainJson.anonymousPreReactions,
+        allowCustomReactions: isCustomReactionAllowed(securityConfig),
         permissionKeys: mainJson.openkeyPermissions,
         roteMaxLetter: mainJson.roteMaxLetter,
         roteContentExpandedLetter: mainJson.roteContentExpandedLetter,

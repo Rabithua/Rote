@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { User } from '../../drizzle/schema';
 import { authenticateJWT, optionalJWT } from '../../middleware/jwtAuth';
+import { assertContentAllowed } from '../../moderation/service';
 import { createUserNote, deleteUserNote, updateUserNote } from '../../notes/actions';
 import type { HonoContext, HonoVariables } from '../../types/hono';
 import {
@@ -17,7 +18,7 @@ import {
   searchPublicRotes,
   searchUserPublicRotes,
 } from '../../utils/dbMethods';
-import { bodyTypeCheck, createResponse, isValidUUID } from '../../utils/main';
+import { bodyTypeCheck, createResponse, getClientIp, isValidUUID } from '../../utils/main';
 import { NoteCreateZod, NoteUpdateZod, SearchKeywordZod } from '../../utils/zod';
 
 // 笔记相关路由
@@ -38,6 +39,14 @@ notesRouter.post('/', authenticateJWT, bodyTypeCheck, async (c: HonoContext) => 
   const idempotencyKey = c.req.header('Idempotency-Key')?.toLowerCase();
   if (idempotencyKey !== undefined && !isValidUUID(idempotencyKey)) {
     throw new HTTPException(400, { message: 'invalid_note_create_identity' });
+  }
+  if ((input.state || 'private') === 'public') {
+    await assertContentAllowed({
+      scene: 'public_note',
+      texts: [input.title, input.content, ...(input.tags ?? [])],
+      user,
+      ip: getClientIp(c),
+    });
   }
   const note = await createUserNote(user.id, input, idempotencyKey);
   return c.json(createResponse(note), 201);
@@ -474,6 +483,20 @@ notesRouter.put('/:id', authenticateJWT, bodyTypeCheck, async (c: HonoContext) =
   }
 
   const input = NoteUpdateZod.parse(body);
+  const existingNote = await findRoteById(id, user.id);
+  const nextState = input.state ?? existingNote?.state ?? 'private';
+  if (existingNote && existingNote.authorid === user.id && nextState === 'public') {
+    await assertContentAllowed({
+      scene: 'public_note',
+      texts: [
+        input.title ?? existingNote.title,
+        input.content ?? existingNote.content,
+        ...(input.tags ?? existingNote.tags ?? []),
+      ],
+      user,
+      ip: getClientIp(c),
+    });
+  }
   const data = await updateUserNote(user.id, id, input);
 
   return c.json(createResponse(data), 200);

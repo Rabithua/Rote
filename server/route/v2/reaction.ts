@@ -1,12 +1,15 @@
 import { Hono } from 'hono';
 import type { User } from '../../drizzle/schema';
 import { optionalJWT } from '../../middleware/jwtAuth';
-import { mayAddReaction } from '../../reactions/policy';
+import { isPresetReaction, mayAddReaction } from '../../reactions/policy';
 import { reactionActorName } from '../../push/reactionPresentation';
+import { assertContentAllowed, isCustomReactionAllowed } from '../../moderation/service';
+import type { SecurityConfig } from '../../types/config';
 import type { HonoContext, HonoVariables } from '../../types/hono';
 import { assertUsersMayInteract } from '../../userBlocks/service';
+import { getConfig } from '../../utils/config';
 import { addReaction, findRoteById, removeReaction } from '../../utils/dbMethods';
-import { createResponse, isValidUUID } from '../../utils/main';
+import { createResponse, getClientIp, isValidUUID } from '../../utils/main';
 import { ReactionCreateZod } from '../../utils/zod';
 
 // 反应相关路由
@@ -29,8 +32,21 @@ reactionsRouter.post('/', async (c: HonoContext) => {
   // 验证输入长度和格式
   ReactionCreateZod.parse(body);
 
-  if (!mayAddReaction(Boolean(user), type)) {
-    return c.json(createResponse(null, 'anonymous_reaction_not_allowed', 403), 403);
+  const securityConfig = await getConfig<SecurityConfig>('security');
+  const allowCustomReactions = isCustomReactionAllowed(securityConfig);
+
+  if (!mayAddReaction(Boolean(user), type, allowCustomReactions)) {
+    const errorCode = user ? 'custom_reaction_not_allowed' : 'anonymous_reaction_not_allowed';
+    return c.json(createResponse(null, errorCode, 403), 403);
+  }
+
+  if (user && !isPresetReaction(type)) {
+    await assertContentAllowed({
+      scene: 'reaction',
+      texts: [type],
+      user,
+      ip: getClientIp(c),
+    });
   }
 
   // 验证 roteid 格式（zod 已经验证了 UUID 格式，但保留双重检查）

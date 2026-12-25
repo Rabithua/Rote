@@ -10,6 +10,7 @@ interface SiteStatusResponse<T = any> {
 interface FrontendConfig {
   preReactions: string[];
   anonymousPreReactions?: string[];
+  allowCustomReactions?: boolean;
   permissionKeys: string[];
   roteMaxLetter: number;
   roteContentExpandedLetter: number;

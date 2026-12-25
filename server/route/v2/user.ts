@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import moment from 'moment';
 import type { User } from '../../drizzle/schema';
 import { authenticateJWT, optionalJWT } from '../../middleware/jwtAuth';
+import { assertContentAllowed } from '../../moderation/service';
 import type { HonoContext, HonoVariables } from '../../types/hono';
 import {
   blockUser,
@@ -24,7 +25,7 @@ import {
   updateMySettings,
 } from '../../utils/dbMethods';
 import { generateDeleteGrantToken } from '../../oauthAccounts/deleteConfirm';
-import { createResponse, isValidUUID } from '../../utils/main';
+import { createResponse, getClientIp, isValidUUID } from '../../utils/main';
 import { UsernameUpdateZod } from '../../utils/zod';
 
 // 用户相关路由
@@ -46,6 +47,13 @@ usersRouter.put('/me/profile', authenticateJWT, async (c: HonoContext) => {
   if (body.username !== undefined) {
     UsernameUpdateZod.parse({ username: body.username });
   }
+
+  await assertContentAllowed({
+    scene: 'profile',
+    texts: [body.nickname, body.description, body.username],
+    user,
+    ip: getClientIp(c),
+  });
 
   const data = await editMyProfile(user.id, body);
 

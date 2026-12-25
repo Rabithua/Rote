@@ -8,6 +8,8 @@ const editableFields = [
   'jwtRefreshExpiry',
   'requireCertifiedUserForExplore',
   'requireVerifiedEmailForExplore',
+  'allowCustomReactions',
+  'contentModeration',
   'oauth',
   'passkey',
 ] as const;
@@ -68,9 +70,46 @@ export function parseSecuritySettingsUpdate(value: unknown): SecuritySettingsUpd
   for (const field of [
     'requireCertifiedUserForExplore',
     'requireVerifiedEmailForExplore',
+    'allowCustomReactions',
   ] as const) {
     if (Object.prototype.hasOwnProperty.call(value, field) && typeof value[field] !== 'boolean')
       return invalid();
+  }
+  if (Object.prototype.hasOwnProperty.call(value, 'contentModeration')) {
+    const cm = value.contentModeration;
+    if (!isRecord(cm)) return invalid();
+    const allowedCmKeys = new Set([
+      'enabled',
+      'blockWords',
+      'checkPublicNotes',
+      'checkProfile',
+      'checkReactions',
+    ]);
+    if (Object.keys(cm).some((key) => !allowedCmKeys.has(key))) return invalid();
+    for (const flag of ['enabled', 'checkPublicNotes', 'checkProfile', 'checkReactions'] as const) {
+      if (typeof cm[flag] !== 'boolean') return invalid();
+    }
+    if (!Array.isArray(cm.blockWords) || cm.blockWords.length > 2000) return invalid();
+    const normalizedWords: string[] = [];
+    const seen = new Set<string>();
+    for (const raw of cm.blockWords) {
+      if (typeof raw !== 'string') return invalid();
+      const trimmed = raw.trim();
+      if (!trimmed) continue;
+      if (trimmed.length > 100) return invalid();
+      const key = trimmed.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        normalizedWords.push(trimmed);
+      }
+    }
+    value.contentModeration = {
+      enabled: cm.enabled,
+      blockWords: normalizedWords,
+      checkPublicNotes: cm.checkPublicNotes,
+      checkProfile: cm.checkProfile,
+      checkReactions: cm.checkReactions,
+    };
   }
   if (
     Object.prototype.hasOwnProperty.call(value, 'requireCertifiedUserForExplore') &&

@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   isAuthenticated: false,
   visitorId: 'visitor-current' as string | null,
   anonymousPreReactions: ['❤️', '👍'] as string[] | undefined,
+  allowCustomReactions: false as boolean | undefined,
   post: vi.fn(),
   del: vi.fn(),
 }));
@@ -53,6 +54,7 @@ vi.mock('@/hooks/useSiteStatus', () => ({
       frontendConfig: {
         preReactions: ['❤️', '👍', '👎'],
         anonymousPreReactions: mocks.anonymousPreReactions,
+        allowCustomReactions: mocks.allowCustomReactions,
       },
     },
   }),
@@ -162,6 +164,7 @@ describe('ReactionsPart', () => {
     setupIntersectionMocking(vi.fn);
     mocks.visitorId = 'visitor-current';
     mocks.anonymousPreReactions = ['❤️', '👍'];
+    mocks.allowCustomReactions = false;
     mocks.post.mockReset();
     mocks.del.mockReset();
     vi.mocked(generateVisitorId).mockClear();
@@ -338,9 +341,21 @@ describe('ReactionsPart', () => {
     );
   });
 
+  it('hides the custom composer for authenticated users when allowCustomReactions is disabled', () => {
+    vi.useFakeTimers();
+    mocks.isAuthenticated = true;
+    mocks.allowCustomReactions = false;
+    renderReactions();
+
+    fireEvent.pointerDown(screen.getByRole('button'), { button: 0, pointerType: 'touch' });
+    act(() => vi.advanceTimersByTime(2_000));
+    expect(screen.queryByPlaceholderText('placeholder')).not.toBeInTheDocument();
+  });
+
   it('keeps the complete picker and custom composer for authenticated users', () => {
     vi.useFakeTimers();
     mocks.isAuthenticated = true;
+    mocks.allowCustomReactions = true;
     renderReactions();
 
     expect(screen.getByText('👎')).toBeInTheDocument();
@@ -408,6 +423,7 @@ describe('ReactionsPart', () => {
   it('keeps a custom reaction draft and focus when the card leaves and re-enters view', () => {
     vi.useFakeTimers();
     mocks.isAuthenticated = true;
+    mocks.allowCustomReactions = true;
     const rote = makeRote();
     const view = (
       <MemoryRouter>

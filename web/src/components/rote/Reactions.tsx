@@ -50,6 +50,7 @@ export function ReactionsPart({ rote, mutate, mutateSingle, isInView = true }: R
   });
   const anonymousPreReactions: readonly string[] =
     siteStatus?.frontendConfig?.anonymousPreReactions ?? defaultAnonymousPreReactions;
+  const allowCustomReactions = siteStatus?.frontendConfig?.allowCustomReactions === true;
   const pickerReactions = availablePreReactions(
     isAuthenticated,
     commonReactions,
@@ -71,7 +72,7 @@ export function ReactionsPart({ rote, mutate, mutateSingle, isInView = true }: R
   const isLongPressRef = React.useRef(false);
 
   const startLongPress = (e: React.PointerEvent) => {
-    if (!mayCreateCustomReaction(isAuthenticated)) return;
+    if (!mayCreateCustomReaction(isAuthenticated, allowCustomReactions)) return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
 
     isLongPressRef.current = false;
@@ -129,7 +130,11 @@ export function ReactionsPart({ rote, mutate, mutateSingle, isInView = true }: R
 
   const handleInlineSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!mayCreateCustomReaction(isAuthenticated) || isLoading || !customReaction.trim()) {
+    if (
+      !mayCreateCustomReaction(isAuthenticated, allowCustomReactions) ||
+      isLoading ||
+      !customReaction.trim()
+    ) {
       setShowInlineInput(false);
       setCustomReaction('');
       return;
@@ -354,7 +359,7 @@ export function ReactionsPart({ rote, mutate, mutateSingle, isInView = true }: R
         })}
       </div>
 
-      {mayCreateCustomReaction(isAuthenticated) && showInlineInput ? (
+      {mayCreateCustomReaction(isAuthenticated, allowCustomReactions) && showInlineInput ? (
         <form
           onSubmit={handleInlineSubmit}
           className="bg-foreground/5 flex h-6 w-32 items-center rounded-2xl px-1.5 transition-all duration-300 focus-within:w-36"
