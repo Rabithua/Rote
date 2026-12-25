@@ -14,6 +14,8 @@ interface VerificationOptions {
   onProgress?: (message: string) => void;
 }
 
+export const DEFAULT_TIMEOUT_MS = 600_000;
+
 export async function verifyDeployment(
   target: DeploymentTarget,
   options: VerificationOptions = {},
@@ -24,7 +26,8 @@ export async function verifyDeployment(
     "Expected a full Git commit SHA",
   );
   assert(target.releaseVersion, "Expected a backend release version");
-  const deadline = Date.now() + (options.timeoutMs ?? 300_000);
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const deadline = Date.now() + timeoutMs;
   let lastFailure = "No successful response";
 
   async function get(origin: string, path: string) {
@@ -117,7 +120,7 @@ export async function verifyDeployment(
       );
   }
   throw new Error(
-    `Deployment did not become ready within ${options.timeoutMs ?? 300_000}ms. Last check: ${lastFailure}`,
+    `Deployment did not become ready within ${timeoutMs}ms. Last check: ${lastFailure}`,
   );
 }
 
