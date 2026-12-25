@@ -66,6 +66,9 @@ interface AliyunDypnsEnvelope {
     VerifyResult?: string;
     VerifyId?: string;
   };
+  GetMobileResultDTO?: {
+    Mobile?: string;
+  };
   SchemeQueryResultDTO?: {
     AppEncryptInfo?: string;
   };
@@ -105,7 +108,9 @@ async function callAliyunDypns(
     const payload = (await response.json().catch(() => ({}))) as AliyunDypnsEnvelope;
     if (!response.ok) {
       throw new PhoneVerificationError(
-        action === 'VerifyMobile' ? 'phone_carrier_unavailable' : 'phone_sms_send_failed',
+        action === 'VerifyMobile' || action === 'GetMobile'
+          ? 'phone_carrier_unavailable'
+          : 'phone_sms_send_failed',
         payload.Message || `验证服务暂不可用 (${response.status})`,
         502
       );
@@ -114,7 +119,9 @@ async function callAliyunDypns(
   } catch (error) {
     if (error instanceof PhoneVerificationError) throw error;
     throw new PhoneVerificationError(
-      action === 'VerifyMobile' ? 'phone_carrier_unavailable' : 'phone_sms_send_failed',
+      action === 'VerifyMobile' || action === 'GetMobile'
+        ? 'phone_carrier_unavailable'
+        : 'phone_sms_send_failed',
       '验证服务连接失败，请稍后重试',
       502
     );
@@ -148,6 +155,32 @@ export async function verifyCarrierMobile(
     );
   }
   return result.GateVerifyResultDTO?.VerifyResult === 'PASS';
+}
+
+export async function getMobileByOneTapToken(
+  config: PhoneVerificationConfig,
+  params: { accessToken: string; outId?: string }
+): Promise<string> {
+  if (!config.carrierEnabled) {
+    throw new PhoneVerificationError(
+      'phone_carrier_unavailable',
+      '本机号码一键登录未启用，请使用短信验证码',
+      503
+    );
+  }
+  const result = await callAliyunDypns(config, 'GetMobile', {
+    AccessToken: params.accessToken,
+    OutId: params.outId,
+  });
+  const mobile = result.GetMobileResultDTO?.Mobile?.trim();
+  if (result.Code !== 'OK' || !mobile) {
+    throw new PhoneVerificationError(
+      'phone_carrier_unavailable',
+      result.Message || '本机号码一键登录失败，请改用短信验证码',
+      502
+    );
+  }
+  return mobile;
 }
 
 export async function sendSmsVerifyCode(

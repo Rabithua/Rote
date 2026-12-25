@@ -11,6 +11,7 @@ import { createResponse, getClientIp } from '../utils/main';
 import {
   checkSmsVerifyCode,
   getCarrierSdkInfo,
+  getMobileByOneTapToken,
   sendSmsVerifyCode,
   verifyCarrierMobile,
 } from './aliyunDypns';
@@ -38,6 +39,11 @@ const intentSchema = z.enum(['register', 'login']).optional();
 const carrierVerifyBodyZod = z.object({
   phoneNumber: z.string().min(1, 'Phone number is required').max(32),
   accessCode: z.string().min(1, 'Access code is required').max(4096),
+  intent: intentSchema,
+});
+
+const oneTapVerifyBodyZod = z.object({
+  accessToken: z.string().min(1, 'Access token is required').max(8192),
   intent: intentSchema,
 });
 
@@ -165,6 +171,49 @@ phoneVerificationRouter.post('/verify/carrier', async (c: HonoContext) => {
       '当前号码与本机流量卡不一致，请改用短信验证码',
       400
     );
+  }
+
+  const issued = await issuePhoneVerifyToken({ normalizedPhone, method: 'carrier' });
+  return c.json(
+    createResponse({
+      phoneVerifyToken: issued.token,
+      phoneMasked: issued.phoneMasked,
+      method: 'carrier',
+      expiresIn: issued.expiresIn,
+    }),
+    200
+  );
+});
+
+phoneVerificationRouter.post('/verify/one-tap', async (c: HonoContext) => {
+  c.header('Cache-Control', 'no-store');
+  const config = getPhoneVerificationConfig();
+  if (!config.enabled || !config.carrierEnabled) {
+    throw new PhoneVerificationError(
+      'phone_carrier_unavailable',
+      '本机号码一键登录未启用，请使用短信验证码',
+      503
+    );
+  }
+
+  const parsed = oneTapVerifyBodyZod.safeParse(await c.req.json().catch(() => ({})));
+  if (!parsed.success) {
+    throw new PhoneVerificationError(
+      'phone_carrier_unavailable',
+      parsed.error.issues[0]?.message || '请求参数无效',
+      400
+    );
+  }
+
+  await consumeOrRateLimit(carrierVerifyIpLimiter, getClientIp(c), '操作过于频繁，请稍后再试');
+
+  const rawMobile = await getMobileByOneTapToken(config, {
+    accessToken: parsed.data.accessToken,
+  });
+  const normalizedPhone = normalizeCnPhone(rawMobile);
+  const phoneHash = hashPhone(normalizedPhone, config.hashPepper);
+  if ((parsed.data.intent ?? 'register') === 'register') {
+    await assertPhoneAvailable(phoneHash);
   }
 
   const issued = await issuePhoneVerifyToken({ normalizedPhone, method: 'carrier' });
