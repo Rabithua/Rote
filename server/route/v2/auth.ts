@@ -5,12 +5,13 @@ import { users } from '../../drizzle/schema';
 import type { User } from '../../drizzle/schema';
 import { requireSecurityConfig } from '../../middleware/configCheck';
 import { authenticateJWT } from '../../middleware/jwtAuth';
+import { assertContentAllowed } from '../../moderation/service';
 import type { HonoContext, HonoVariables } from '../../types/hono';
 import db from '../../utils/drizzle';
 import { changeUserPassword, oneUser, passportCheckUser } from '../../utils/dbMethods';
 import { UserIdentityConflict } from '../../utils/dbMethods/user';
 import { generateAccessToken, generateRefreshToken, verifyRefreshToken } from '../../utils/jwt';
-import { createResponse, sanitizeUserData } from '../../utils/main';
+import { createResponse, getClientIp, sanitizeUserData } from '../../utils/main';
 import { passwordChangeZod, RegisterDataZod } from '../../utils/zod';
 import {
   clearUserPassword,
@@ -38,6 +39,12 @@ authRouter.post('/register', async (c: HonoContext) => {
       400
     );
   }
+  await assertContentAllowed({
+    scene: 'profile',
+    texts: [parsed.data.username, parsed.data.nickname],
+    ip: getClientIp(c),
+  });
+
   let user: User;
   try {
     user = await registerPasswordAccount(parsed.data);

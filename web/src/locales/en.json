@@ -1338,6 +1338,7 @@
         "ui": "System Settings",
         "security": "Security Settings",
         "oauth": "OAuth Login",
+        "moderation": "Content Safety",
         "ai": "AI Settings",
         "hooks": "Notification Hooks",
         "users": "User Management",
@@ -1586,6 +1587,74 @@
         "requireCertifiedUserForExploreDesc": "When enabled, only certified users will have their public notes recommended in the Explore page; existing public notes remain accessible via direct links.",
         "allowCustomReactions": "Allow custom text reactions",
         "allowCustomReactionsDesc": "When disabled, Web and iOS only allow preset emoji reactions and hide legacy custom text reactions (stored data is preserved and restored when re-enabled)."
+      },
+      "moderation": {
+        "title": "Content Safety & Audit Logs",
+        "description": "Lightweight built-in DFA lexicons with custom blocklist/allowlist for public content and profiles (private notes are unaffected; custom text reaction toggle lives in System Settings).",
+        "activeWordsBadge": "Active terms: {{count}}",
+        "todayBlockedBadge": "Blocked today: {{count}}",
+        "totalBlockedBadge": "Total blocked: {{count}}",
+        "enableTitle": "Enable pre-publish keyword filtering",
+        "enableDesc": "Normalizes text (NFKC, case, spaces, zero-width characters) before publishing public content and records audit logs on match.",
+        "scenePublicNotes": "Public notes & linked articles",
+        "sceneProfile": "Profiles & registration names",
+        "sceneReactions": "Custom reactions",
+        "builtinTitle": "Built-in compliance lexicons ({{count}} active terms)",
+        "builtinVersion": "Lexicon v{{version}} · DFA engine",
+        "wordCountUnit": "{{count}} terms",
+        "categories": {
+          "violence_weapons": {
+            "label": "Violence & Weapons",
+            "description": "Terrorism, firearms, explosives, and high-risk violent terms"
+          },
+          "politics": {
+            "label": "Illegal & Political Compliance",
+            "description": "Prohibited political and regulatory compliance keywords"
+          },
+          "pornography": {
+            "label": "Adult & Explicit",
+            "description": "Pornography and sexually explicit prohibited terms"
+          },
+          "illegal_black": {
+            "label": "Gambling, Drugs & Fraud",
+            "description": "Online gambling, narcotics, telecom fraud, and illicit services"
+          },
+          "custom": "Custom Blocklist"
+        },
+        "customWordsLabel": "Custom blocklist (one term per line)",
+        "customWordsPlaceholder": "Enter extra blocked terms, one per line, e.g.:\nblocked-test-term",
+        "allowWordsLabel": "Allowlist (false-positive override, one per line)",
+        "allowWordsPlaceholder": "Enter safe phrases to exempt from blocking, one per line",
+        "saveButton": "Save Content Safety Settings",
+        "savingButton": "Saving...",
+        "saveSuccess": "Content safety settings saved and applied",
+        "saveFailed": "Save failed: {{error}}",
+        "testTitle": "Live Rule Tester",
+        "testDesc": "Test current rules and allowlist in real time without writing to audit logs.",
+        "testPlaceholder": "Enter sample text to test against active rules",
+        "testEmptyWarning": "Please enter text to test first",
+        "testButton": "Run Test",
+        "testingButton": "Testing...",
+        "testFailed": "Test failed",
+        "testBlocked": "Blocked: matched {{category}}{{word}} ({{count}} terms checked{{duration}})",
+        "testPassed": "Passed: no blocked terms matched ({{count}} terms checked{{duration}})",
+        "logsTitle": "Moderation Audit Logs",
+        "logsDesc": "Records blocked public notes, profile updates, and reaction attempts (latest 50).",
+        "refreshLogs": "Refresh Logs",
+        "logsEmpty": "No blocked events yet. Blocked public submissions will appear here in real time.",
+        "columns": {
+          "time": "Time",
+          "scene": "Scene",
+          "user": "User",
+          "ip": "IP Address",
+          "matchedWord": "Matched Term",
+          "excerpt": "Excerpt"
+        },
+        "scenes": {
+          "public_note": "Public Note",
+          "profile": "Profile",
+          "reaction": "Reaction"
+        }
       },
       "hooks": {
         "channelRemoved": "This notification channel was deleted. Your changes have not been saved.",

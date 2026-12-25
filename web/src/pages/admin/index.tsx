@@ -44,6 +44,8 @@ export default function AdminDashboard() {
   const [isTesting, setIsTesting] = useState(false);
   const [permissionsSaving, setPermissionsSaving] = useState(false);
   const [hooksDirty, setHooksDirty] = useState(false);
+  const [moderationDirty, setModerationDirty] = useState(false);
+  const [moderationDiscardKey, setModerationDiscardKey] = useState(0);
   const [autosaveDirty, setAutosaveDirty] = useState(false);
   const [autosaveSaving, setAutosaveSaving] = useState(false);
   const [userPermissionsSaving, setUserPermissionsSaving] = useState(false);
@@ -79,9 +81,14 @@ export default function AdminDashboard() {
   const navigation = useAdminNavigationGuard({
     activeTab,
     hasUnsavedChanges:
-      canManageSettings && (drafts.hasUnsavedChanges || hooksDirty || autosaveDirty),
+      canManageSettings &&
+      (drafts.hasUnsavedChanges || hooksDirty || moderationDirty || autosaveDirty),
     isSaving: canManageSettings && isNavigationLocked,
-    onDiscard: drafts.discard,
+    onDiscard: () => {
+      drafts.discard();
+      setModerationDirty(false);
+      setModerationDiscardKey((count) => count + 1);
+    },
     onTabChange: setActiveTab,
   });
   const securityConfig = drafts.security.value;
@@ -336,10 +343,12 @@ export default function AdminDashboard() {
           {/* 内容安全与合规审计 */}
           {activeTab === 'moderation' && (
             <ModerationTab
+              key={moderationDiscardKey}
               securityConfig={securityConfig}
               isSaving={isSaving}
               setIsSaving={setIsSaving}
               onMutate={mutate}
+              onDirtyChange={setModerationDirty}
             />
           )}
 

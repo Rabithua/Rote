@@ -1,11 +1,12 @@
 import { Hono } from 'hono';
+import { assertContentAllowed } from '../../moderation/service';
 import {
   finishOAuthRegistration,
   getOAuthRegistrationOptions,
 } from '../../oauthAccounts/registration';
 import { OAuthRegistrationError } from '../../oauthAccounts/registrationError';
 import type { HonoVariables } from '../../types/hono';
-import { createResponse, sanitizeUserData } from '../../utils/main';
+import { createResponse, getClientIp, sanitizeUserData } from '../../utils/main';
 
 const oauthRegistrationRouter = new Hono<{ Variables: HonoVariables }>();
 
@@ -39,10 +40,15 @@ oauthRegistrationRouter.post('/', async (c) => {
   if (typeof body.registrationToken !== 'string') {
     throw new OAuthRegistrationError('oauth_registration_invalid');
   }
-  const result = await finishOAuthRegistration(
-    body.registrationToken,
-    'username' in body ? body.username : undefined
-  );
+  const requestedUsername = 'username' in body ? body.username : undefined;
+  if (typeof requestedUsername === 'string') {
+    await assertContentAllowed({
+      scene: 'profile',
+      texts: [requestedUsername],
+      ip: getClientIp(c),
+    });
+  }
+  const result = await finishOAuthRegistration(body.registrationToken, requestedUsername);
   return c.json(createResponse({ ...result, user: sanitizeUserData(result.user) }), 201);
 });
 

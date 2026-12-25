@@ -1338,6 +1338,7 @@
         "ui": "系统设置",
         "security": "安全设置",
         "oauth": "OAuth 登录",
+        "moderation": "内容安全",
         "ai": "AI 相关",
         "hooks": "通知 Hook",
         "users": "用户管理",
@@ -1586,6 +1587,74 @@
         "requireCertifiedUserForExploreDesc": "开启后，只有已认证用户的公开笔记才会被推荐到「探索」页面；已公开的笔记仍可通过链接访问。",
         "allowCustomReactions": "允许自定义文字 Reaction",
         "allowCustomReactionsDesc": "关闭后，Web 与 iOS 均仅支持系统预设 Emoji 表情，并自动隐藏存量自定义文字 Reaction（不删除数据，开启后可恢复）。"
+      },
+      "moderation": {
+        "title": "内容安全与合规审计",
+        "description": "内置轻量 DFA 分级词库与自定义黑白名单，仅校验公开内容与资料（私密笔记不受拦截；自定义文字 Reaction 开关位于「系统设置」页）。",
+        "activeWordsBadge": "生效词条：{{count}}",
+        "todayBlockedBadge": "今日拦截：{{count}}",
+        "totalBlockedBadge": "累计拦截：{{count}}",
+        "enableTitle": "启用敏感词前置过滤",
+        "enableDesc": "开启后在公开发布前自动归一化校验（全半角、大小写、空格与零宽字符），命中即拒绝写入并留存审计日志。",
+        "scenePublicNotes": "公开笔记（含公开文章与私密转公开）",
+        "sceneProfile": "用户资料与注册名",
+        "sceneReactions": "自定义 Reaction",
+        "builtinTitle": "内置合规词库（按需启用，共 {{count}} 词生效）",
+        "builtinVersion": "词库版本 {{version}} · DFA 引擎",
+        "wordCountUnit": "{{count}} 词",
+        "categories": {
+          "violence_weapons": {
+            "label": "暴恐与涉枪涉爆",
+            "description": "暴力恐怖、枪支弹药、爆炸物制作等高危违禁词"
+          },
+          "politics": {
+            "label": "涉政与违法违规",
+            "description": "反动言论、违法政治、涉贪腐等合规必查词"
+          },
+          "pornography": {
+            "label": "涉黄与低俗",
+            "description": "色情、招嫖、裸聊等低俗违禁词"
+          },
+          "illegal_black": {
+            "label": "赌毒诈与黑灰产",
+            "description": "网络赌博、毒品、电信诈骗、假证发票等黑灰产词"
+          },
+          "custom": "自定义词库"
+        },
+        "customWordsLabel": "自定义补充黑名单（每行一词）",
+        "customWordsPlaceholder": "每行输入一个额外拦截词，例如：\n违禁测试词",
+        "allowWordsLabel": "白名单 / 放行词（防误杀，每行一词）",
+        "allowWordsPlaceholder": "遇到正常用语被误杀时填入短语即可放行，例如：\n防范电信诈骗",
+        "saveButton": "保存内容安全配置",
+        "savingButton": "保存中...",
+        "saveSuccess": "内容安全配置已保存并立即生效",
+        "saveFailed": "保存失败：{{error}}",
+        "testTitle": "敏感词规则在线测试",
+        "testDesc": "实时验证上方词库与白名单的拦截效果（不会写入正式审计日志）。",
+        "testPlaceholder": "例如：这是一条包含 违禁测试词 或 枪支弹药 的公开笔记",
+        "testEmptyWarning": "请先输入要测试的文本",
+        "testButton": "测试检测",
+        "testingButton": "检测中...",
+        "testFailed": "检测失败",
+        "testBlocked": "已拦截：命中 {{category}}{{word}}（共检测 {{count}} 词{{duration}}）",
+        "testPassed": "检测通过：未命中敏感词（共检测 {{count}} 词{{duration}}）",
+        "logsTitle": "内容拦截审计日志",
+        "logsDesc": "记录所有被拦截的公开笔记、资料修改与互动请求，留存备查（最新 50 条）。",
+        "refreshLogs": "刷新日志",
+        "logsEmpty": "暂无拦截记录。发布包含敏感词的公开笔记后，拦截记录将实时出现在此处。",
+        "columns": {
+          "time": "时间",
+          "scene": "场景",
+          "user": "用户",
+          "ip": "来源 IP",
+          "matchedWord": "命中词",
+          "excerpt": "内容摘要"
+        },
+        "scenes": {
+          "public_note": "公开笔记",
+          "profile": "用户资料",
+          "reaction": "互动表情"
+        }
       },
       "hooks": {
         "channelRemoved": "该通知渠道已被删除，当前更改尚未保存。",

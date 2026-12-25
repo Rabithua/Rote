@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { User } from '../../drizzle/schema';
 import { authenticateJWT, optionalJWT } from '../../middleware/jwtAuth';
-import { assertContentAllowed } from '../../moderation/service';
+import { assertPublicNoteContentAllowed } from '../../moderation/service';
 import { createUserNote, deleteUserNote, updateUserNote } from '../../notes/actions';
 import type { HonoContext, HonoVariables } from '../../types/hono';
 import {
@@ -41,9 +41,13 @@ notesRouter.post('/', authenticateJWT, bodyTypeCheck, async (c: HonoContext) => 
     throw new HTTPException(400, { message: 'invalid_note_create_identity' });
   }
   if ((input.state || 'private') === 'public') {
-    await assertContentAllowed({
-      scene: 'public_note',
-      texts: [input.title, input.content, ...(input.tags ?? [])],
+    const articleId =
+      typeof input.articleId === 'string' ? input.articleId : (input.articleIds?.[0] ?? null);
+    await assertPublicNoteContentAllowed({
+      title: input.title,
+      content: input.content,
+      tags: input.tags,
+      articleId,
       user,
       ip: getClientIp(c),
     });
@@ -486,13 +490,16 @@ notesRouter.put('/:id', authenticateJWT, bodyTypeCheck, async (c: HonoContext) =
   const existingNote = await findRoteById(id, user.id);
   const nextState = input.state ?? existingNote?.state ?? 'private';
   if (existingNote && existingNote.authorid === user.id && nextState === 'public') {
-    await assertContentAllowed({
-      scene: 'public_note',
-      texts: [
-        input.title ?? existingNote.title,
-        input.content ?? existingNote.content,
-        ...(input.tags ?? existingNote.tags ?? []),
-      ],
+    const nextArticleId = Object.prototype.hasOwnProperty.call(input, 'articleId')
+      ? (input.articleId ?? null)
+      : Object.prototype.hasOwnProperty.call(input, 'articleIds')
+        ? (input.articleIds?.[0] ?? null)
+        : (existingNote.articleId ?? null);
+    await assertPublicNoteContentAllowed({
+      title: input.title ?? existingNote.title,
+      content: input.content ?? existingNote.content,
+      tags: input.tags ?? existingNote.tags,
+      articleId: nextArticleId,
       user,
       ip: getClientIp(c),
     });

@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { assertContentAllowed } from '../../../moderation/service';
 import { getOpenKeyCapabilities } from '../../../openKey/capabilities';
 import type { HonoContext, HonoVariables } from '../../../types/hono';
 import {
@@ -11,7 +12,7 @@ import {
   statistics,
   updateMySettings,
 } from '../../../utils/dbMethods';
-import { createResponse } from '../../../utils/main';
+import { createResponse, getClientIp } from '../../../utils/main';
 import { UsernameUpdateZod } from '../../../utils/zod';
 import { requireOpenKey, requireOpenKeyPerm } from './shared';
 
@@ -74,8 +75,15 @@ router.get('/profile', requireOpenKeyPerm('EDITPROFILE'), async (c: HonoContext)
 });
 
 router.put('/profile', requireOpenKeyPerm('EDITPROFILE'), async (c: HonoContext) => {
+  const openKey = requireOpenKey(c);
   const input = ProfileUpdateZod.parse(await c.req.json());
-  const profile = await editMyProfile(requireOpenKey(c).userid, input);
+  await assertContentAllowed({
+    scene: 'profile',
+    texts: [input.nickname, input.description, input.username],
+    user: { id: openKey.userid },
+    ip: getClientIp(c),
+  });
+  const profile = await editMyProfile(openKey.userid, input);
   return c.json(createResponse(profile), 200);
 });
 

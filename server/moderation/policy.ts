@@ -281,11 +281,54 @@ export function getActiveModerationWordCount(options: {
   builtinCategories?: readonly BuiltinLexiconCategory[];
   blockWords?: readonly string[];
 }): number {
-  const builtin = options.builtinCategories?.length
-    ? getBuiltinMatcher(options.builtinCategories).wordCount
-    : 0;
-  const custom = options.blockWords?.length ? getCustomMatcher(options.blockWords).wordCount : 0;
-  return builtin + custom;
+  const seen = new Set<string>();
+  for (const category of options.builtinCategories ?? []) {
+    for (const word of getBuiltinCategoryWords(category)) {
+      const normalized = normalizeTextForModeration(word);
+      if (!normalized) continue;
+      seen.add(isPureAscii(normalized) ? normalized : normalized.replace(/\s+/g, ''));
+    }
+  }
+  for (const word of options.blockWords ?? []) {
+    const normalized = normalizeTextForModeration(word);
+    if (!normalized) continue;
+    seen.add(isPureAscii(normalized) ? normalized : normalized.replace(/\s+/g, ''));
+  }
+  return seen.size;
+}
+
+export function getStartOfDayInTimeZone(
+  now: Date = new Date(),
+  timeZone: string = process.env.TZ || 'Asia/Shanghai'
+): Date {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(now);
+    const getPart = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? '0');
+    const zonedAsUtcMs = Date.UTC(
+      getPart('year'),
+      getPart('month') - 1,
+      getPart('day'),
+      getPart('hour'),
+      getPart('minute'),
+      getPart('second')
+    );
+    const offsetMs = zonedAsUtcMs - Math.floor(now.getTime() / 1000) * 1000;
+    const midnightZonedAsUtcMs = Date.UTC(getPart('year'), getPart('month') - 1, getPart('day'));
+    return new Date(midnightZonedAsUtcMs - offsetMs);
+  } catch {
+    const fallback = new Date(now);
+    fallback.setHours(0, 0, 0, 0);
+    return fallback;
+  }
 }
 
 export function findBlockedWordWithConfig(

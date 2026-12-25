@@ -1,9 +1,13 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { assertContentAllowed, isCustomReactionAllowed } from '../../../moderation/service';
+import { isPresetReaction, mayAddReaction } from '../../../reactions/policy';
+import type { SecurityConfig } from '../../../types/config';
 import type { HonoContext, HonoVariables } from '../../../types/hono';
 import { assertUsersMayInteract } from '../../../userBlocks/service';
+import { getConfig } from '../../../utils/config';
 import { addReaction, findRoteById, removeReaction } from '../../../utils/dbMethods';
-import { createResponse } from '../../../utils/main';
+import { createResponse, getClientIp } from '../../../utils/main';
 import { ReactionCreateZod } from '../../../utils/zod';
 import { requireOpenKey, requireOpenKeyPerm } from './shared';
 
@@ -17,6 +21,19 @@ const ReactionDeleteZod = z.object({
 router.post('/reactions', requireOpenKeyPerm('ADDREACTION'), async (c: HonoContext) => {
   const openKey = requireOpenKey(c);
   const { type, roteid, metadata } = ReactionCreateZod.parse(await c.req.json());
+  const securityConfig = await getConfig<SecurityConfig>('security');
+  const allowCustomReactions = isCustomReactionAllowed(securityConfig);
+  if (!mayAddReaction(true, type, allowCustomReactions)) {
+    return c.json(createResponse(null, 'custom_reaction_not_allowed', 403), 403);
+  }
+  if (!isPresetReaction(type)) {
+    await assertContentAllowed({
+      scene: 'reaction',
+      texts: [type],
+      user: { id: openKey.userid },
+      ip: getClientIp(c),
+    });
+  }
   const note = await findRoteById(roteid);
   if (!note) throw new Error('Rote not found');
   await assertUsersMayInteract(openKey.userid, note.authorid);

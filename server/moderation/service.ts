@@ -1,6 +1,6 @@
-import { desc, gte, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
-import { contentModerationLogs } from '../drizzle/schema';
+import { articles, contentModerationLogs } from '../drizzle/schema';
 import type { BuiltinLexiconCategory, SecurityConfig } from '../types/config';
 import { getConfig } from '../utils/config';
 import db from '../utils/drizzle';
@@ -15,6 +15,7 @@ import {
   findBlockedWord,
   findBlockedWordWithConfig,
   getActiveModerationWordCount,
+  getStartOfDayInTimeZone,
   isCustomReactionAllowed,
   normalizeTextForModeration,
   resolveContentModerationConfig,
@@ -31,6 +32,7 @@ export {
   findBlockedWordWithConfig,
   getActiveModerationWordCount,
   getBuiltinLexiconCatalog,
+  getStartOfDayInTimeZone,
   isCustomReactionAllowed,
   normalizeTextForModeration,
   resolveContentModerationConfig,
@@ -62,6 +64,7 @@ export async function recordModerationBlock(params: {
       action: 'blocked',
     });
   } catch (error) {
+    // eslint-disable-next-line no-console
     console.error('Failed to persist content moderation log:', error);
   }
 }
@@ -99,6 +102,36 @@ export async function assertContentAllowed(params: {
 
   throw new HTTPException(400, {
     message: '内容包含敏感词，暂不支持公开发布或保存',
+  });
+}
+
+async function fetchOwnedArticleContent(
+  authorId: string | undefined,
+  articleId: string | null | undefined
+): Promise<string | null> {
+  if (!authorId || !articleId) return null;
+  const [article] = await db
+    .select({ content: articles.content })
+    .from(articles)
+    .where(and(eq(articles.id, articleId), eq(articles.authorId, authorId)))
+    .limit(1);
+  return article?.content ?? null;
+}
+
+export async function assertPublicNoteContentAllowed(params: {
+  title?: string | null;
+  content?: string | null;
+  tags?: string[] | null;
+  articleId?: string | null;
+  user?: { id?: string; username?: string | null };
+  ip?: string | null;
+}) {
+  const articleContent = await fetchOwnedArticleContent(params.user?.id, params.articleId);
+  await assertContentAllowed({
+    scene: 'public_note',
+    texts: [params.title, params.content, articleContent, ...(params.tags ?? [])],
+    user: params.user,
+    ip: params.ip,
   });
 }
 
@@ -146,8 +179,7 @@ export async function testContentModeration(
 export async function listModerationLogs(limit = 50, offset = 0) {
   const safeLimit = Math.min(Math.max(1, Math.floor(limit)), 200);
   const safeOffset = Math.max(0, Math.floor(offset));
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
+  const startOfToday = getStartOfDayInTimeZone();
 
   const [items, totalRows, todayRows] = await Promise.all([
     db

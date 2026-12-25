@@ -9,6 +9,7 @@ import {
   findBlockedWord,
   findBlockedWordWithConfig,
   getActiveModerationWordCount,
+  getStartOfDayInTimeZone,
   isCustomReactionAllowed,
   normalizeTextForModeration,
   resolveContentModerationConfig,
@@ -194,5 +195,26 @@ describe('content moderation & reaction policy', () => {
         },
       })
     ).toThrow('security_settings_invalid');
+  });
+
+  it('deduplicates overlapping custom and built-in words in active word count and resolves timezone day start', () => {
+    const baseCount = getActiveModerationWordCount({
+      builtinCategories: ['illegal_black'],
+      blockWords: [],
+    });
+    const withDuplicate = getActiveModerationWordCount({
+      builtinCategories: ['illegal_black'],
+      blockWords: ['赌博', '赌博', '专属测试词'],
+    });
+    expect(withDuplicate).toBe(baseCount + 1);
+
+    // 2026-12-24T17:00:00Z is 2026-12-25 01:00 Asia/Shanghai -> midnight is 2026-12-24T16:00:00Z
+    expect(
+      getStartOfDayInTimeZone(new Date('2026-12-24T17:00:00.000Z'), 'Asia/Shanghai').toISOString()
+    ).toBe('2026-12-24T16:00:00.000Z');
+    // 2026-12-25T01:30:00Z is 2026-12-25 09:30 Asia/Shanghai -> same midnight
+    expect(
+      getStartOfDayInTimeZone(new Date('2026-12-25T01:30:00.000Z'), 'Asia/Shanghai').toISOString()
+    ).toBe('2026-12-24T16:00:00.000Z');
   });
 });

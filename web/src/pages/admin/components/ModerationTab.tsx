@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { get, post, put } from '@/utils/api';
 import { CheckCircle2, RefreshCw, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import useSWR, { useSWRConfig } from 'swr';
 import type { SystemConfig } from '../types';
@@ -54,18 +55,23 @@ interface ModerationLogsPayload {
   };
 }
 
+interface ModerationSnapshot {
+  enabled: boolean;
+  builtinCategories: BuiltinLexiconCategory[];
+  blockWords: string[];
+  allowWords: string[];
+  checkPublicNotes: boolean;
+  checkProfile: boolean;
+  checkReactions: boolean;
+}
+
 interface ModerationTabProps {
   securityConfig: SystemConfig['security'] | undefined;
   isSaving: boolean;
   setIsSaving: (saving: boolean) => void;
   onMutate: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
-
-const SCENE_LABELS: Record<ModerationLogItem['scene'], string> = {
-  public_note: '公开笔记',
-  profile: '用户资料',
-  reaction: '互动表情',
-};
 
 const DEFAULT_BUILTIN_CATEGORIES: BuiltinLexiconCategory[] = [
   'violence_weapons',
@@ -89,12 +95,47 @@ function parseWordLines(input: string): string[] {
   return result;
 }
 
+function normalizeSnapshot(
+  source:
+    | NonNullable<SystemConfig['security']>['contentModeration']
+    | ModerationLogsPayload['config']
+): ModerationSnapshot {
+  return {
+    enabled: source?.enabled ?? true,
+    builtinCategories: Array.isArray(source?.builtinCategories)
+      ? [...source.builtinCategories].sort()
+      : [...DEFAULT_BUILTIN_CATEGORIES].sort(),
+    blockWords: parseWordLines((source?.blockWords ?? []).join('\n')),
+    allowWords: parseWordLines((source?.allowWords ?? []).join('\n')),
+    checkPublicNotes: source?.checkPublicNotes ?? true,
+    checkProfile: source?.checkProfile ?? true,
+    checkReactions: source?.checkReactions ?? true,
+  };
+}
+
+function snapshotsEqual(a: ModerationSnapshot, b: ModerationSnapshot): boolean {
+  return (
+    a.enabled === b.enabled &&
+    a.checkPublicNotes === b.checkPublicNotes &&
+    a.checkProfile === b.checkProfile &&
+    a.checkReactions === b.checkReactions &&
+    a.builtinCategories.length === b.builtinCategories.length &&
+    a.builtinCategories.every((item, idx) => item === b.builtinCategories[idx]) &&
+    a.blockWords.length === b.blockWords.length &&
+    a.blockWords.every((item, idx) => item === b.blockWords[idx]) &&
+    a.allowWords.length === b.allowWords.length &&
+    a.allowWords.every((item, idx) => item === b.allowWords[idx])
+  );
+}
+
 export default function ModerationTab({
   securityConfig,
   isSaving,
   setIsSaving,
   onMutate,
+  onDirtyChange,
 }: ModerationTabProps) {
+  const { t } = useTranslation('translation', { keyPrefix: 'pages.admin.moderation' });
   const { mutate: globalMutate } = useSWRConfig();
   const {
     data: moderationData,
@@ -114,37 +155,73 @@ export default function ModerationTab({
   );
   const [wordsText, setWordsText] = useState('');
   const [allowWordsText, setAllowWordsText] = useState('');
-  const [initializedFromServer, setInitializedFromServer] = useState(false);
+  const [baseline, setBaseline] = useState<ModerationSnapshot | null>(null);
 
   const [testInput, setTestInput] = useState('');
   const [isTestingText, setIsTestingText] = useState(false);
   const [testResult, setTestResult] = useState<{
     blocked: boolean;
     matchedWord: string | null;
+    category: string | null;
     categoryLabel: string | null;
     checkedWordCount: number;
     durationMs?: number;
   } | null>(null);
 
-  useEffect(() => {
-    const resolved = securityConfig?.contentModeration ?? moderationData?.config;
-    if (!resolved || initializedFromServer) return;
-    setEnabled(resolved.enabled);
-    setCheckPublicNotes(resolved.checkPublicNotes);
-    setCheckProfile(resolved.checkProfile);
-    setCheckReactions(resolved.checkReactions);
-    setBuiltinCategories(
-      Array.isArray(resolved.builtinCategories)
-        ? resolved.builtinCategories
-        : DEFAULT_BUILTIN_CATEGORIES
-    );
-    setWordsText(resolved.blockWords.join('\n'));
-    setAllowWordsText((resolved.allowWords ?? []).join('\n'));
-    setInitializedFromServer(true);
-  }, [securityConfig?.contentModeration, moderationData?.config, initializedFromServer]);
-
   const parsedWords = useMemo(() => parseWordLines(wordsText), [wordsText]);
   const parsedAllowWords = useMemo(() => parseWordLines(allowWordsText), [allowWordsText]);
+
+  const currentSnapshot = useMemo<ModerationSnapshot>(
+    () => ({
+      enabled,
+      builtinCategories: [...builtinCategories].sort(),
+      blockWords: parsedWords,
+      allowWords: parsedAllowWords,
+      checkPublicNotes,
+      checkProfile,
+      checkReactions,
+    }),
+    [
+      enabled,
+      builtinCategories,
+      parsedWords,
+      parsedAllowWords,
+      checkPublicNotes,
+      checkProfile,
+      checkReactions,
+    ]
+  );
+
+  const isDirty = useMemo(
+    () => (baseline ? !snapshotsEqual(currentSnapshot, baseline) : false),
+    [baseline, currentSnapshot]
+  );
+
+  const applySnapshot = (snapshot: ModerationSnapshot) => {
+    setEnabled(snapshot.enabled);
+    setCheckPublicNotes(snapshot.checkPublicNotes);
+    setCheckProfile(snapshot.checkProfile);
+    setCheckReactions(snapshot.checkReactions);
+    setBuiltinCategories(snapshot.builtinCategories);
+    setWordsText(snapshot.blockWords.join('\n'));
+    setAllowWordsText(snapshot.allowWords.join('\n'));
+    setBaseline(snapshot);
+  };
+
+  useEffect(() => {
+    const resolved = moderationData?.config ?? securityConfig?.contentModeration;
+    if (!resolved) return;
+    const nextSnapshot = normalizeSnapshot(resolved);
+    if (!baseline || (!isDirty && !snapshotsEqual(baseline, nextSnapshot))) {
+      applySnapshot(nextSnapshot);
+    }
+  }, [securityConfig?.contentModeration, moderationData?.config, baseline, isDirty]);
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   const lexiconCategories = moderationData?.lexicon?.categories ?? [];
 
@@ -156,7 +233,10 @@ export default function ModerationTab({
     );
   }, [builtinCategories, lexiconCategories]);
 
-  const totalActiveWordCount = activeBuiltinWordCount + parsedWords.length;
+  const totalActiveWordCount =
+    baseline && !isDirty && typeof moderationData?.lexicon?.activeWordCount === 'number'
+      ? moderationData.lexicon.activeWordCount
+      : activeBuiltinWordCount + parsedWords.length;
 
   const toggleBuiltinCategory = (categoryId: BuiltinLexiconCategory, checked: boolean) => {
     setBuiltinCategories((prev) => {
@@ -170,28 +250,31 @@ export default function ModerationTab({
   const handleSave = async () => {
     setIsSaving(true);
     try {
+      const payload: ModerationSnapshot = {
+        enabled,
+        builtinCategories: [...builtinCategories].sort(),
+        blockWords: parsedWords,
+        allowWords: parsedAllowWords,
+        checkPublicNotes,
+        checkProfile,
+        checkReactions,
+      };
       await put('/admin/settings', {
         group: 'security',
         config: {
-          contentModeration: {
-            enabled,
-            builtinCategories,
-            blockWords: parsedWords,
-            allowWords: parsedAllowWords,
-            checkPublicNotes,
-            checkProfile,
-            checkReactions,
-          },
+          contentModeration: payload,
         },
       });
-      toast.success('内容安全配置已保存并立即生效');
+      setBaseline(payload);
+      onDirtyChange?.(false);
+      toast.success(t('saveSuccess'));
       onMutate();
       void mutateLogs();
       void globalMutate('/admin/settings');
       void globalMutate('site-status');
     } catch (error: any) {
-      const msg = error?.response?.data?.message || error?.message || '保存失败';
-      toast.error(`保存失败：${msg}`);
+      const msg = error?.response?.data?.message || error?.message || t('testFailed');
+      toast.error(t('saveFailed', { error: msg }));
     } finally {
       setIsSaving(false);
     }
@@ -199,7 +282,7 @@ export default function ModerationTab({
 
   const handleRunTest = async () => {
     if (!testInput.trim()) {
-      toast.warning('请先输入要测试的文本');
+      toast.warning(t('testEmptyWarning'));
       return;
     }
     setIsTestingText(true);
@@ -212,10 +295,23 @@ export default function ModerationTab({
       });
       setTestResult(res.data);
     } catch (error: any) {
-      toast.error(error?.response?.data?.message || error?.message || '检测失败');
+      toast.error(error?.response?.data?.message || error?.message || t('testFailed'));
     } finally {
       setIsTestingText(false);
     }
+  };
+
+  const formatTestCategory = (result: NonNullable<typeof testResult>) => {
+    if (result.category === 'custom') {
+      return `[${t('categories.custom')}] `;
+    }
+    if (result.category) {
+      const label = t(`categories.${result.category}.label`, {
+        defaultValue: result.categoryLabel ?? result.category,
+      });
+      return `[${label}] `;
+    }
+    return result.categoryLabel ? `[${result.categoryLabel}] ` : '';
   };
 
   return (
@@ -226,18 +322,20 @@ export default function ModerationTab({
             <div>
               <CardTitle className="flex items-center gap-2">
                 <ShieldCheck className="size-5" />
-                内容安全与合规审计
+                {t('title')}
               </CardTitle>
-              <CardDescription className="mt-1">
-                内置轻量 DFA
-                分级词库与自定义黑白名单，仅校验公开内容与资料（私密笔记不受拦截；自定义文字
-                Reaction 开关位于「系统设置」页）。
-              </CardDescription>
+              <CardDescription className="mt-1">{t('description')}</CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="outline">生效词条：{totalActiveWordCount.toLocaleString()}</Badge>
-              <Badge variant="secondary">今日拦截：{moderationData?.todayCount ?? 0}</Badge>
-              <Badge variant="secondary">累计拦截：{moderationData?.total ?? 0}</Badge>
+              <Badge variant="outline">
+                {t('activeWordsBadge', { count: totalActiveWordCount.toLocaleString() })}
+              </Badge>
+              <Badge variant="secondary">
+                {t('todayBlockedBadge', { count: moderationData?.todayCount ?? 0 })}
+              </Badge>
+              <Badge variant="secondary">
+                {t('totalBlockedBadge', { count: moderationData?.total ?? 0 })}
+              </Badge>
             </div>
           </div>
         </CardHeader>
@@ -248,17 +346,15 @@ export default function ModerationTab({
           <div className="space-y-4 rounded-lg border p-4">
             <div className="flex items-center justify-between gap-4">
               <div className="space-y-1">
-                <Label className="text-base">启用敏感词前置过滤</Label>
-                <p className="text-muted-foreground text-sm">
-                  开启后在公开发布前自动归一化校验（全半角、大小写、空格与零宽字符），命中即拒绝写入并留存审计日志。
-                </p>
+                <Label className="text-base">{t('enableTitle')}</Label>
+                <p className="text-muted-foreground text-sm">{t('enableDesc')}</p>
               </div>
               <Switch checked={enabled} onCheckedChange={setEnabled} />
             </div>
 
             <div className="grid gap-3 pt-1 sm:grid-cols-3">
               <div className="flex items-center justify-between rounded-md border px-3 py-2">
-                <Label className="text-sm">公开笔记（含私密转公开）</Label>
+                <Label className="text-sm">{t('scenePublicNotes')}</Label>
                 <Switch
                   checked={checkPublicNotes}
                   onCheckedChange={setCheckPublicNotes}
@@ -266,7 +362,7 @@ export default function ModerationTab({
                 />
               </div>
               <div className="flex items-center justify-between rounded-md border px-3 py-2">
-                <Label className="text-sm">用户昵称与简介</Label>
+                <Label className="text-sm">{t('sceneProfile')}</Label>
                 <Switch
                   checked={checkProfile}
                   onCheckedChange={setCheckProfile}
@@ -274,7 +370,7 @@ export default function ModerationTab({
                 />
               </div>
               <div className="flex items-center justify-between rounded-md border px-3 py-2">
-                <Label className="text-sm">自定义 Reaction</Label>
+                <Label className="text-sm">{t('sceneReactions')}</Label>
                 <Switch
                   checked={checkReactions}
                   onCheckedChange={setCheckReactions}
@@ -288,11 +384,11 @@ export default function ModerationTab({
               <div className="space-y-2.5 pt-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Label className="text-sm font-medium">
-                    内置合规词库（按需启用，共 {activeBuiltinWordCount.toLocaleString()} 词生效）
+                    {t('builtinTitle', { count: activeBuiltinWordCount.toLocaleString() })}
                   </Label>
                   {moderationData?.lexicon?.version && (
                     <span className="text-muted-foreground text-xs">
-                      词库版本 {moderationData.lexicon.version} · DFA 引擎
+                      {t('builtinVersion', { version: moderationData.lexicon.version })}
                     </span>
                   )}
                 </div>
@@ -306,12 +402,20 @@ export default function ModerationTab({
                       >
                         <div className="min-w-0 space-y-0.5">
                           <div className="flex items-center gap-2">
-                            <span className="text-sm font-medium">{category.label}</span>
+                            <span className="text-sm font-medium">
+                              {t(`categories.${category.id}.label`, {
+                                defaultValue: category.label,
+                              })}
+                            </span>
                             <Badge variant="secondary" className="text-[11px]">
-                              {category.wordCount} 词
+                              {t('wordCountUnit', { count: category.wordCount })}
                             </Badge>
                           </div>
-                          <p className="text-muted-foreground text-xs">{category.description}</p>
+                          <p className="text-muted-foreground text-xs">
+                            {t(`categories.${category.id}.description`, {
+                              defaultValue: category.description,
+                            })}
+                          </p>
                         </div>
                         <Switch
                           checked={checked}
@@ -329,25 +433,25 @@ export default function ModerationTab({
             <div className="grid gap-4 pt-1 sm:grid-cols-2">
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="moderation-words">自定义补充黑名单（每行一词）</Label>
-                  <span className="text-muted-foreground text-xs">{parsedWords.length} 词</span>
+                  <Label htmlFor="moderation-words">{t('customWordsLabel')}</Label>
+                  <span className="text-muted-foreground text-xs">
+                    {t('wordCountUnit', { count: parsedWords.length })}
+                  </span>
                 </div>
                 <Textarea
                   id="moderation-words"
                   rows={5}
                   value={wordsText}
                   onChange={(e) => setWordsText(e.target.value)}
-                  placeholder="每行输入一个额外拦截词，例如：&#10;违禁测试词"
+                  placeholder={t('customWordsPlaceholder')}
                   className="font-mono text-sm"
                 />
               </div>
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="moderation-allow-words">
-                    白名单 / 放行词（防误杀，每行一词）
-                  </Label>
+                  <Label htmlFor="moderation-allow-words">{t('allowWordsLabel')}</Label>
                   <span className="text-muted-foreground text-xs">
-                    {parsedAllowWords.length} 词
+                    {t('wordCountUnit', { count: parsedAllowWords.length })}
                   </span>
                 </div>
                 <Textarea
@@ -355,30 +459,28 @@ export default function ModerationTab({
                   rows={5}
                   value={allowWordsText}
                   onChange={(e) => setAllowWordsText(e.target.value)}
-                  placeholder="遇到正常用语被误杀时填入短语即可放行，例如：&#10;防范电信诈骗"
+                  placeholder={t('allowWordsPlaceholder')}
                   className="font-mono text-sm"
                 />
               </div>
             </div>
 
             <Button onClick={handleSave} disabled={isSaving} className="w-full sm:w-auto">
-              {isSaving ? '保存中...' : '保存内容安全配置'}
+              {isSaving ? t('savingButton') : t('saveButton')}
             </Button>
           </div>
 
           {/* 2. 在线测试框 */}
           <div className="space-y-3 rounded-lg border p-4">
             <div className="space-y-1">
-              <Label className="text-base">敏感词规则在线测试</Label>
-              <p className="text-muted-foreground text-sm">
-                实时验证上方词库与白名单的拦截效果（不会写入正式审计日志）。
-              </p>
+              <Label className="text-base">{t('testTitle')}</Label>
+              <p className="text-muted-foreground text-sm">{t('testDesc')}</p>
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
               <Input
                 value={testInput}
                 onChange={(e) => setTestInput(e.target.value)}
-                placeholder="例如：这是一条包含 违禁测试词 或 枪支弹药 的公开笔记"
+                placeholder={t('testPlaceholder')}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
@@ -392,7 +494,7 @@ export default function ModerationTab({
                 onClick={handleRunTest}
                 disabled={isTestingText}
               >
-                {isTestingText ? '检测中...' : '测试检测'}
+                {isTestingText ? t('testingButton') : t('testButton')}
               </Button>
             </div>
             {testResult && (
@@ -407,26 +509,28 @@ export default function ModerationTab({
                   <>
                     <ShieldAlert className="size-4 shrink-0" />
                     <span>
-                      已拦截：命中{' '}
-                      {testResult.categoryLabel ? `[${testResult.categoryLabel}] ` : ''}
-                      <strong>{testResult.matchedWord}</strong>（共检测{' '}
-                      {testResult.checkedWordCount.toLocaleString()} 词
-                      {typeof testResult.durationMs === 'number'
-                        ? ` · ${testResult.durationMs} ms`
-                        : ''}
-                      ）
+                      {t('testBlocked', {
+                        category: formatTestCategory(testResult),
+                        word: testResult.matchedWord ?? '',
+                        count: testResult.checkedWordCount.toLocaleString(),
+                        duration:
+                          typeof testResult.durationMs === 'number'
+                            ? ` · ${testResult.durationMs} ms`
+                            : '',
+                      })}
                     </span>
                   </>
                 ) : (
                   <>
                     <CheckCircle2 className="size-4 shrink-0" />
                     <span>
-                      检测通过：未命中敏感词（共检测 {testResult.checkedWordCount.toLocaleString()}{' '}
-                      词
-                      {typeof testResult.durationMs === 'number'
-                        ? ` · ${testResult.durationMs} ms`
-                        : ''}
-                      ）
+                      {t('testPassed', {
+                        count: testResult.checkedWordCount.toLocaleString(),
+                        duration:
+                          typeof testResult.durationMs === 'number'
+                            ? ` · ${testResult.durationMs} ms`
+                            : '',
+                      })}
                     </span>
                   </>
                 )}
@@ -438,10 +542,8 @@ export default function ModerationTab({
           <div className="space-y-3 rounded-lg border p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="space-y-0.5">
-                <Label className="text-base">内容拦截审计日志</Label>
-                <p className="text-muted-foreground text-sm">
-                  记录所有被拦截的公开笔记、资料修改与互动请求，留存备查（最新 50 条）。
-                </p>
+                <Label className="text-base">{t('logsTitle')}</Label>
+                <p className="text-muted-foreground text-sm">{t('logsDesc')}</p>
               </div>
               <Button
                 type="button"
@@ -451,25 +553,25 @@ export default function ModerationTab({
                 disabled={logsLoading}
               >
                 <RefreshCw className={`mr-1.5 size-3.5 ${logsLoading ? 'animate-spin' : ''}`} />
-                刷新日志
+                {t('refreshLogs')}
               </Button>
             </div>
 
             {!moderationData?.items?.length ? (
               <div className="text-muted-foreground rounded-md border border-dashed py-8 text-center text-sm">
-                暂无拦截记录。发布包含敏感词的公开笔记后，拦截记录将实时出现在此处。
+                {t('logsEmpty')}
               </div>
             ) : (
               <div className="overflow-x-auto rounded-md border">
                 <table className="w-full text-left text-sm">
                   <thead className="bg-muted/50 border-b text-xs">
                     <tr>
-                      <th className="px-3 py-2 font-medium">时间</th>
-                      <th className="px-3 py-2 font-medium">场景</th>
-                      <th className="px-3 py-2 font-medium">用户</th>
-                      <th className="px-3 py-2 font-medium">来源 IP</th>
-                      <th className="px-3 py-2 font-medium">命中词</th>
-                      <th className="px-3 py-2 font-medium">内容摘要</th>
+                      <th className="px-3 py-2 font-medium">{t('columns.time')}</th>
+                      <th className="px-3 py-2 font-medium">{t('columns.scene')}</th>
+                      <th className="px-3 py-2 font-medium">{t('columns.user')}</th>
+                      <th className="px-3 py-2 font-medium">{t('columns.ip')}</th>
+                      <th className="px-3 py-2 font-medium">{t('columns.matchedWord')}</th>
+                      <th className="px-3 py-2 font-medium">{t('columns.excerpt')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -479,7 +581,9 @@ export default function ModerationTab({
                           {new Date(item.createdAt).toLocaleString()}
                         </td>
                         <td className="px-3 py-2 whitespace-nowrap">
-                          <Badge variant="outline">{SCENE_LABELS[item.scene] ?? item.scene}</Badge>
+                          <Badge variant="outline">
+                            {t(`scenes.${item.scene}`, { defaultValue: item.scene })}
+                          </Badge>
                         </td>
                         <td className="px-3 py-2 text-xs whitespace-nowrap">
                           {item.username || item.userId?.slice(0, 8) || '-'}

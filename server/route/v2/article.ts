@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { User } from '../../drizzle/schema';
 import { authenticateJWT, optionalJWT } from '../../middleware/jwtAuth';
+import { assertContentAllowed } from '../../moderation/service';
 import type { HonoContext, HonoVariables } from '../../types/hono';
 import {
   createArticle,
@@ -13,7 +14,7 @@ import {
   setNoteArticleId,
   updateArticle,
 } from '../../utils/dbMethods';
-import { bodyTypeCheck, createResponse, isValidUUID } from '../../utils/main';
+import { bodyTypeCheck, createResponse, getClientIp, isValidUUID } from '../../utils/main';
 import { ArticleCreateZod, ArticleUpdateZod } from '../../utils/zod';
 
 const articlesRouter = new Hono<{ Variables: HonoVariables }>();
@@ -48,7 +49,19 @@ articlesRouter.put('/:id', authenticateJWT, bodyTypeCheck, async (c: HonoContext
   }
 
   const body = await c.req.json();
-  ArticleUpdateZod.parse(body);
+  const input = ArticleUpdateZod.parse(body);
+
+  if (typeof input.content === 'string') {
+    const linkedNote = await getNoteByArticleId(id, user.id);
+    if (linkedNote && linkedNote.authorid === user.id && linkedNote.state === 'public') {
+      await assertContentAllowed({
+        scene: 'public_note',
+        texts: [input.content],
+        user,
+        ip: getClientIp(c),
+      });
+    }
+  }
 
   const updated = await updateArticle({ id, authorId: user.id, ...body });
   if (!updated) {
@@ -166,6 +179,27 @@ articlesRouter.post('/refs/:noteId', authenticateJWT, bodyTypeCheck, async (c: H
       : Array.isArray(articleIds) && articleIds.length > 0
         ? articleIds[0]
         : null;
+
+  if (articleIdToSet && isValidUUID(articleIdToSet)) {
+    const [note, targetArticle] = await Promise.all([
+      findRoteById(noteId, user.id),
+      findArticleById(articleIdToSet, user.id),
+    ]);
+    if (
+      note &&
+      note.authorid === user.id &&
+      note.state === 'public' &&
+      targetArticle &&
+      targetArticle.authorId === user.id
+    ) {
+      await assertContentAllowed({
+        scene: 'public_note',
+        texts: [targetArticle.content],
+        user,
+        ip: getClientIp(c),
+      });
+    }
+  }
 
   await setNoteArticleId(noteId, articleIdToSet, user.id);
 

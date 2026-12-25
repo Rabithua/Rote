@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { assertContentAllowed } from '../../../moderation/service';
 import type { HonoContext, HonoVariables } from '../../../types/hono';
 import {
   createArticle,
@@ -10,7 +11,7 @@ import {
   listMyArticles,
   updateArticle,
 } from '../../../utils/dbMethods';
-import { createResponse } from '../../../utils/main';
+import { createResponse, getClientIp } from '../../../utils/main';
 import { ArticleCreateZod, ArticleUpdateZod } from '../../../utils/zod';
 import { assertUuid, parseOptionalInteger, requireOpenKey, requireOpenKeyPerm } from './shared';
 
@@ -70,6 +71,17 @@ router.put('/articles/:id', requireOpenKeyPerm('EDITARTICLE'), async (c: HonoCon
   const openKey = requireOpenKey(c);
   const id = assertUuid(c.req.param('id'), 'Invalid or missing ID');
   const input = ArticleUpdateZod.parse(await c.req.json());
+  if (typeof input.content === 'string') {
+    const linkedNote = await getNoteByArticleId(id, openKey.userid);
+    if (linkedNote && linkedNote.authorid === openKey.userid && linkedNote.state === 'public') {
+      await assertContentAllowed({
+        scene: 'public_note',
+        texts: [input.content],
+        user: { id: openKey.userid },
+        ip: getClientIp(c),
+      });
+    }
+  }
   const article = await updateArticle({ id, authorId: openKey.userid, ...input });
   if (!article) throw new Error('Article not found or permission denied');
   return c.json(createResponse(article), 200);

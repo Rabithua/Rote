@@ -1338,6 +1338,7 @@
         "ui": "システム設定",
         "security": "セキュリティ設定",
         "oauth": "OAuth ログイン",
+        "moderation": "コンテンツ安全",
         "ai": "AI 関連",
         "hooks": "通知 Hook",
         "users": "ユーザー管理",
@@ -1586,6 +1587,74 @@
         "requireCertifiedUserForExploreDesc": "有効にすると、認証済みユーザーのみ、公開ノートが探索ページで推奨されます。既存の公開ノートは直接リンクで引き続きアクセス可能です。",
         "allowCustomReactions": "カスタムテキストリアクションを許可",
         "allowCustomReactionsDesc": "無効にすると、Web と iOS でプリセット絵文字のみ利用可能になり、既存のカスタムテキストリアクションも非表示になります（データは保持されます）。"
+      },
+      "moderation": {
+        "title": "コンテンツ安全・監査ログ",
+        "description": "軽量な内蔵 DFA 辞書とカスタム許可/禁止リストで公開コンテンツとプロフィールのみを検査します（非公開ノートは対象外。カスタムリアクション設定は「システム設定」にあります）。",
+        "activeWordsBadge": "有効語数：{{count}}",
+        "todayBlockedBadge": "本日のブロック：{{count}}",
+        "totalBlockedBadge": "累計ブロック：{{count}}",
+        "enableTitle": "公開前キーワードフィルタを有効化",
+        "enableDesc": "公開前にテキストを正規化（全半角・大文字小文字・空白・ゼロ幅文字）して検査し、一致時は保存を拒否して監査ログを記録します。",
+        "scenePublicNotes": "公開ノート・公開記事",
+        "sceneProfile": "プロフィール・登録ユーザー名",
+        "sceneReactions": "カスタムリアクション",
+        "builtinTitle": "内蔵コンプライアンス辞書（有効 {{count}} 語）",
+        "builtinVersion": "辞書 v{{version}} · DFA エンジン",
+        "wordCountUnit": "{{count}} 語",
+        "categories": {
+          "violence_weapons": {
+            "label": "暴力・銃器・爆発物",
+            "description": "テロ・銃器・爆発物製造などの高リスク禁止語"
+          },
+          "politics": {
+            "label": "法令・コンプライアンス",
+            "description": "法令違反・コンプライアンス審査対象の禁止語"
+          },
+          "pornography": {
+            "label": "成人向け・露骨表現",
+            "description": "ポルノ・違法風俗などの禁止語"
+          },
+          "illegal_black": {
+            "label": "賭博・薬物・詐欺",
+            "description": "違法賭博・薬物・詐欺・違法広告などの禁止語"
+          },
+          "custom": "カスタム辞書"
+        },
+        "customWordsLabel": "カスタム禁止リスト（1行1語）",
+        "customWordsPlaceholder": "追加でブロックする語句を1行ずつ入力",
+        "allowWordsLabel": "ホワイトリスト（誤検知回避・1行1語）",
+        "allowWordsPlaceholder": "正常な表現が誤検知された場合に除外するフレーズを入力",
+        "saveButton": "コンテンツ安全設定を保存",
+        "savingButton": "保存中...",
+        "saveSuccess": "コンテンツ安全設定を保存しました",
+        "saveFailed": "保存に失敗しました：{{error}}",
+        "testTitle": "ルールオンラインテスト",
+        "testDesc": "現在の設定とホワイトリストを即時テストします（監査ログには記録されません）。",
+        "testPlaceholder": "テストするテキストを入力してください",
+        "testEmptyWarning": "先にテストするテキストを入力してください",
+        "testButton": "テスト実行",
+        "testingButton": "検査中...",
+        "testFailed": "テストに失敗しました",
+        "testBlocked": "ブロック：{{category}}{{word}} に一致（{{count}} 語を検査{{duration}}）",
+        "testPassed": "通過：禁止語は検出されませんでした（{{count}} 語を検査{{duration}}）",
+        "logsTitle": "ブロック監査ログ",
+        "logsDesc": "ブロックされた公開ノート・プロフィール・リアクションを記録します（最新50件）。",
+        "refreshLogs": "ログを更新",
+        "logsEmpty": "ブロック記録はまだありません。",
+        "columns": {
+          "time": "日時",
+          "scene": "シーン",
+          "user": "ユーザー",
+          "ip": "IP アドレス",
+          "matchedWord": "一致語",
+          "excerpt": "抜粋"
+        },
+        "scenes": {
+          "public_note": "公開ノート",
+          "profile": "プロフィール",
+          "reaction": "リアクション"
+        }
       },
       "hooks": {
         "channelRemoved": "この通知チャンネルは削除されました。変更は保存されていません。",

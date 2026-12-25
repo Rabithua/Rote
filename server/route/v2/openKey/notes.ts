@@ -1,11 +1,12 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
+import { assertPublicNoteContentAllowed } from '../../../moderation/service';
 import { createUserNote, deleteUserNote, updateUserNote } from '../../../notes/actions';
 import type { HonoContext, HonoVariables } from '../../../types/hono';
 import { findMyRote, findRoteById, findRotesByIds, searchMyRotes } from '../../../utils/dbMethods';
 import { MAX_BATCH_SIZE } from '../../../utils/fileValidation';
-import { createResponse, isValidUUID } from '../../../utils/main';
+import { createResponse, getClientIp, isValidUUID } from '../../../utils/main';
 import { NoteCreateZod, NoteUpdateZod, SearchKeywordZod } from '../../../utils/zod';
 import {
   assertUuid,
@@ -47,12 +48,25 @@ async function createNoteFromBody(c: HonoContext) {
   if (identity !== undefined && !openKey.permissions.includes('GETROTE')) {
     throw new HTTPException(403, { message: 'Missing required permission: GETROTE' });
   }
+  if ((input.state || 'private') === 'public') {
+    const articleId =
+      typeof input.articleId === 'string' ? input.articleId : (input.articleIds?.[0] ?? null);
+    await assertPublicNoteContentAllowed({
+      title: input.title,
+      content: input.content,
+      tags: input.tags,
+      articleId,
+      user: { id: openKey.userid },
+      ip: getClientIp(c),
+    });
+  }
   const note = await createUserNote(openKey.userid, input, identity);
   return c.json(createResponse(note), 201);
 }
 
 router.get('/notes/create', requireOpenKeyPerm('SENDROTE'), async (c: HonoContext) => {
   markConvenienceNoteCreate(c);
+  const openKey = requireOpenKey(c);
   const input = NoteCreateZod.parse({
     content: c.req.query('content'),
     title: c.req.query('title'),
@@ -63,7 +77,17 @@ router.get('/notes/create', requireOpenKeyPerm('SENDROTE'), async (c: HonoContex
     editor: c.req.query('editor'),
     articleId: c.req.query('articleId'),
   });
-  const note = await createUserNote(requireOpenKey(c).userid, input);
+  if ((input.state || 'private') === 'public') {
+    await assertPublicNoteContentAllowed({
+      title: input.title,
+      content: input.content,
+      tags: input.tags,
+      articleId: typeof input.articleId === 'string' ? input.articleId : null,
+      user: { id: openKey.userid },
+      ip: getClientIp(c),
+    });
+  }
+  const note = await createUserNote(openKey.userid, input);
   return c.json(createResponse(note), 201);
 });
 
@@ -150,6 +174,23 @@ router.put('/notes/:id', requireOpenKeyPerm('EDITROTE'), async (c: HonoContext) 
   const openKey = requireOpenKey(c);
   const id = assertUuid(c.req.param('id'), 'Invalid or missing ID');
   const input = NoteUpdateZod.parse(await c.req.json());
+  const existingNote = await findRoteById(id, openKey.userid);
+  const nextState = input.state ?? existingNote?.state ?? 'private';
+  if (existingNote && existingNote.authorid === openKey.userid && nextState === 'public') {
+    const nextArticleId = Object.prototype.hasOwnProperty.call(input, 'articleId')
+      ? (input.articleId ?? null)
+      : Object.prototype.hasOwnProperty.call(input, 'articleIds')
+        ? (input.articleIds?.[0] ?? null)
+        : (existingNote.articleId ?? null);
+    await assertPublicNoteContentAllowed({
+      title: input.title ?? existingNote.title,
+      content: input.content ?? existingNote.content,
+      tags: input.tags ?? existingNote.tags,
+      articleId: nextArticleId,
+      user: { id: openKey.userid },
+      ip: getClientIp(c),
+    });
+  }
   const note = await updateUserNote(openKey.userid, id, input);
   return c.json(createResponse(note), 200);
 });
