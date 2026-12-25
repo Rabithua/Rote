@@ -60,6 +60,7 @@ export function sanitizeUserData(user: User) {
   const sanitizedUser = user as User & { certified?: boolean };
   delete (sanitizedUser as { passwordhash?: Uint8Array }).passwordhash;
   delete (sanitizedUser as { salt?: Uint8Array }).salt;
+  delete (sanitizedUser as { phoneHash?: string | null }).phoneHash;
   // TODO: 下下次更新移除 emailVerified 公开字段兼容，统一只返回 certified。
   if ('emailVerified' in sanitizedUser) {
     sanitizedUser.certified = sanitizedUser.emailVerified;
@@ -71,6 +72,9 @@ export function sanitizeUserData(user: User) {
 export function sanitizeOtherUserData(user: User) {
   const sanitizedUser = sanitizeUserData(user);
   delete (sanitizedUser as { email?: string }).email;
+  delete (sanitizedUser as { phoneMasked?: string | null }).phoneMasked;
+  delete (sanitizedUser as { phoneVerifiedAt?: Date | null }).phoneVerifiedAt;
+  delete (sanitizedUser as { phoneVerifyMethod?: string | null }).phoneVerifyMethod;
   delete (sanitizedUser as { createdAt?: any }).createdAt;
   delete (sanitizedUser as { updatedAt?: any }).updatedAt;
   return sanitizedUser;

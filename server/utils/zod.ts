@@ -16,6 +16,8 @@ export const RegisterDataZod = z.object({
   password: z.string().min(6, 'Password must be at least 6 characters').max(128),
   email: z.string().min(1, 'Email cannot be empty').max(255).email('Invalid email format'),
   nickname: z.string().min(1).max(20).optional(),
+  phoneVerifyToken: z.string().min(1).max(2048).optional(),
+  storefront: z.string().max(8).optional(),
 });
 
 export const passwordChangeZod = z.object({

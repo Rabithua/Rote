@@ -70,6 +70,20 @@ export interface ContentModerationConfig {
   checkReactions: boolean;
 }
 
+export interface PhoneVerificationSettings {
+  enabled: boolean;
+  mode?: 'cn_only' | 'always';
+  accessKeyId?: string;
+  accessKeySecret?: string;
+  schemeCode?: string;
+  endpoint?: string;
+  signName?: string;
+  templateCode?: string;
+  smsValidMinutes?: number;
+  smsIntervalSeconds?: number;
+  codeLength?: number;
+}
+
 export interface SecurityConfig {
   jwtSecret: string;
   jwtRefreshSecret: string;
@@ -84,6 +98,8 @@ export interface SecurityConfig {
   allowCustomReactions?: boolean;
   // 公开内容敏感词前置过滤配置
   contentModeration?: ContentModerationConfig;
+  // 中国大陆首次注册手机号验证配置（阿里云 Dypns）
+  phoneVerification?: PhoneVerificationSettings;
   // OAuth 配置
   oauth?: OAuthConfig;
   // Passkey 配置

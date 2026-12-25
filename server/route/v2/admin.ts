@@ -27,7 +27,9 @@ import { isSecurityKeyRotationScope } from '../../settings/securityKeys';
 import {
   maskStorageSecretForAdmin,
   oauthProviderCredentialChanges,
+  phoneVerificationCredentialChanges,
   resolveMaskedOAuthProviderSecrets,
+  resolveMaskedPhoneVerificationSecrets,
   maskNotificationSecretsForAdmin,
   resolveNotificationSecrets,
   resolveStorageSecret,
@@ -199,7 +201,8 @@ adminRouter.put('/settings', authenticateJWT, requireSuperAdmin, async (c: HonoC
       const patch = parseSecuritySettingsUpdate(config);
       const existingSecurity = await getConfig('security');
       if (
-        oauthProviderCredentialChanges(patch.oauth, existingSecurity) &&
+        (oauthProviderCredentialChanges(patch.oauth, existingSecurity) ||
+          phoneVerificationCredentialChanges(patch.phoneVerification, existingSecurity)) &&
         user?.role !== 'super_admin'
       ) {
         return c.json(
@@ -210,6 +213,9 @@ adminRouter.put('/settings', authenticateJWT, requireSuperAdmin, async (c: HonoC
       const resolvedPatch = {
         ...patch,
         oauth: resolveMaskedOAuthProviderSecrets(patch.oauth, existingSecurity) ?? patch.oauth,
+        phoneVerification:
+          resolveMaskedPhoneVerificationSecrets(patch.phoneVerification, existingSecurity) ??
+          patch.phoneVerification,
       } as SecuritySettingsUpdate;
       const saved = await updateConfig<SecurityConfig>(
         'security',

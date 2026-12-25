@@ -5,6 +5,10 @@ export type SafeUser = {
   id: string;
   certified: boolean;
   emailVerified: boolean;
+  phoneMasked: string | null;
+  phoneHash: string | null;
+  phoneVerifiedAt: Date | null;
+  phoneVerifyMethod: string | null;
   passwordhash: Buffer | null;
   salt: Buffer | null;
   email: string | null;

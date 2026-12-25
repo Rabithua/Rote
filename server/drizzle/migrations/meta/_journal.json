@@ -330,6 +330,13 @@
       "when": 1798173600000,
       "tag": "0047_content_moderation_logs",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798206400000,
+      "tag": "0048_user_phone_verification",
+      "breakpoints": true
     }
   ]
 }

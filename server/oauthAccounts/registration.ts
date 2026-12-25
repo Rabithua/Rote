@@ -9,6 +9,8 @@ import { trackBackgroundTask } from '../utils/backgroundTask';
 import db from '../utils/drizzle';
 import { generateAccessToken, generateRefreshToken } from '../utils/jwt';
 import type { OAuthUserInfo } from '../utils/oauth/providers/base';
+import { PhoneVerificationError } from '../phoneVerification/errors';
+import type { VerifiedPhoneClaims } from '../phoneVerification/tokens';
 import { UsernameZod } from '../utils/zod';
 import { getOAuthCompletionUrl, type OAuthCompletionContext } from './completion';
 import { OAuthRegistrationError } from './registrationError';
@@ -104,7 +106,25 @@ function isUniqueViolation(error: unknown): boolean {
   return 'cause' in error && isUniqueViolation(error.cause);
 }
 
-export async function finishOAuthRegistration(token: string, inputUsername: unknown) {
+function isUniqueViolationOnPhone(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  if (
+    'code' in error &&
+    error.code === '23505' &&
+    'constraint_name' in error &&
+    typeof error.constraint_name === 'string' &&
+    error.constraint_name.includes('phoneHash')
+  ) {
+    return true;
+  }
+  return 'cause' in error && isUniqueViolationOnPhone(error.cause);
+}
+
+export async function finishOAuthRegistration(
+  token: string,
+  inputUsername: unknown,
+  verifiedPhone?: VerifiedPhoneClaims
+) {
   const username = UsernameZod.safeParse(inputUsername);
   if (!username.success) throw new OAuthRegistrationError('username_invalid');
   const hash = tokenDigest(token);
@@ -148,6 +168,14 @@ export async function finishOAuthRegistration(token: string, inputUsername: unkn
           email: null,
           avatar: authorization.avatar,
           role: ui?.defaultUserRole || 'user',
+          ...(verifiedPhone
+            ? {
+                phoneMasked: verifiedPhone.phoneMasked,
+                phoneHash: verifiedPhone.phoneHash,
+                phoneVerifiedAt: new Date(),
+                phoneVerifyMethod: verifiedPhone.method,
+              }
+            : {}),
         })
         .returning();
       await tx.insert(userOAuthBindings).values({
@@ -164,6 +192,13 @@ export async function finishOAuthRegistration(token: string, inputUsername: unkn
     });
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;
+    if (isUniqueViolationOnPhone(error)) {
+      throw new PhoneVerificationError(
+        'phone_already_registered',
+        '该手机号已绑定其他账号，请直接登录',
+        409
+      );
+    }
     // A competing username or provider registration rolled back this entire transaction.
     const [authorization] = await db
       .select()

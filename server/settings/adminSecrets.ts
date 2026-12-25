@@ -116,6 +116,49 @@ export function resolveStorageSecret(
   return existingValue('secretAccessKey', (existing || {}) as SecretRecord);
 }
 
+export function maskPhoneVerificationSecretsForAdmin(
+  phoneVerification: SecretRecord | undefined | null
+): SecretRecord | undefined | null {
+  if (!phoneVerification || typeof phoneVerification !== 'object') return phoneVerification;
+  if (typeof phoneVerification.accessKeySecret !== 'string' || !phoneVerification.accessKeySecret) {
+    return phoneVerification;
+  }
+  return { ...phoneVerification, accessKeySecret: MASKED_SECRET };
+}
+
+export function phoneVerificationCredentialChanges(
+  incoming: SecretRecord | undefined | null,
+  existing: SecretRecord | undefined | null
+): boolean {
+  if (!incoming || typeof incoming !== 'object') return false;
+  const prior = (existing?.phoneVerification || {}) as SecretRecord;
+  for (const field of ['accessKeyId', 'accessKeySecret', 'endpoint'] as const) {
+    const value = incoming[field];
+    if (typeof value !== 'string' || !value || value === MASKED_SECRET) continue;
+    if (value !== existingValue(field, prior)) return true;
+  }
+  return false;
+}
+
+export function resolveMaskedPhoneVerificationSecrets(
+  incoming: SecretRecord | undefined | null,
+  existing: SecretRecord | undefined | null
+): SecretRecord | undefined | null {
+  if (!incoming || typeof incoming !== 'object') return incoming;
+  const prior = (existing?.phoneVerification || {}) as SecretRecord;
+  const next = { ...incoming };
+  const priorSecret = existingValue('accessKeySecret', prior);
+  if (
+    (next.accessKeySecret === MASKED_SECRET ||
+      next.accessKeySecret === '' ||
+      next.accessKeySecret === undefined) &&
+    priorSecret
+  ) {
+    next.accessKeySecret = priorSecret;
+  }
+  return next;
+}
+
 /// notification 组：vapidPrivateKey + bark key + http headers 属于实例级机密
 export function maskNotificationSecretsForAdmin(
   config: SecretRecord | undefined | null

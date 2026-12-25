@@ -1,6 +1,6 @@
 import { SignJWT } from 'jose';
 import { isBuiltinLexiconCategory } from '../moderation/lexicon';
-import { maskOAuthSecretsForAdmin } from './adminSecrets';
+import { maskOAuthSecretsForAdmin, maskPhoneVerificationSecretsForAdmin } from './adminSecrets';
 import type {
   BuiltinLexiconCategory,
   SecurityConfig,
@@ -16,6 +16,7 @@ const editableFields = [
   'requireVerifiedEmailForExplore',
   'allowCustomReactions',
   'contentModeration',
+  'phoneVerification',
   'oauth',
   'passkey',
 ] as const;
@@ -48,6 +49,12 @@ export function readSecuritySettings(config: unknown): SecuritySettings {
   const oauth = maskOAuthSecretsForAdmin(settings.oauth as Record<string, any> | undefined | null);
   if (oauth !== undefined && oauth !== null) {
     settings.oauth = oauth as SecuritySettings['oauth'];
+  }
+  const phoneVerification = maskPhoneVerificationSecretsForAdmin(
+    settings.phoneVerification as Record<string, any> | undefined | null
+  );
+  if (phoneVerification !== undefined && phoneVerification !== null) {
+    settings.phoneVerification = phoneVerification as SecuritySettings['phoneVerification'];
   }
   return settings;
 }
@@ -159,6 +166,71 @@ export function parseSecuritySettingsUpdate(value: unknown): SecuritySettingsUpd
     value.requireCertifiedUserForExplore !== value.requireVerifiedEmailForExplore
   )
     return invalid();
+  if (Object.prototype.hasOwnProperty.call(value, 'phoneVerification')) {
+    const pv = value.phoneVerification;
+    if (!isRecord(pv)) return invalid();
+    const allowedPvKeys = new Set([
+      'enabled',
+      'mode',
+      'accessKeyId',
+      'accessKeySecret',
+      'schemeCode',
+      'endpoint',
+      'signName',
+      'templateCode',
+      'smsValidMinutes',
+      'smsIntervalSeconds',
+      'codeLength',
+    ]);
+    if (Object.keys(pv).some((key) => !allowedPvKeys.has(key))) return invalid();
+    if (typeof pv.enabled !== 'boolean') return invalid();
+    if (pv.mode !== undefined && pv.mode !== 'cn_only' && pv.mode !== 'always') return invalid();
+    for (const field of [
+      'accessKeyId',
+      'accessKeySecret',
+      'schemeCode',
+      'endpoint',
+      'signName',
+      'templateCode',
+    ] as const) {
+      if (pv[field] !== undefined && typeof pv[field] !== 'string') return invalid();
+    }
+    if (typeof pv.endpoint === 'string' && pv.endpoint.trim()) {
+      try {
+        const parsedUrl = new URL(pv.endpoint.trim());
+        if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') return invalid();
+      } catch {
+        return invalid();
+      }
+    }
+    if (
+      pv.smsValidMinutes !== undefined &&
+      (typeof pv.smsValidMinutes !== 'number' ||
+        !Number.isInteger(pv.smsValidMinutes) ||
+        pv.smsValidMinutes < 1 ||
+        pv.smsValidMinutes > 30)
+    ) {
+      return invalid();
+    }
+    if (
+      pv.smsIntervalSeconds !== undefined &&
+      (typeof pv.smsIntervalSeconds !== 'number' ||
+        !Number.isInteger(pv.smsIntervalSeconds) ||
+        pv.smsIntervalSeconds < 30 ||
+        pv.smsIntervalSeconds > 300)
+    ) {
+      return invalid();
+    }
+    if (
+      pv.codeLength !== undefined &&
+      (typeof pv.codeLength !== 'number' ||
+        !Number.isInteger(pv.codeLength) ||
+        pv.codeLength < 4 ||
+        pv.codeLength > 8)
+    ) {
+      return invalid();
+    }
+  }
   if (Object.prototype.hasOwnProperty.call(value, 'oauth')) {
     if (!isRecord(value.oauth) || typeof value.oauth.enabled !== 'boolean') return invalid();
     if (

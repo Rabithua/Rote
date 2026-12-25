@@ -20,6 +20,7 @@ import { createResponse } from '../../utils/main';
 import { generateSitemapXML } from '../../utils/sitemap';
 import { billingConfig } from '../../billing/runtimeConfig';
 import { isCustomReactionAllowed } from '../../moderation/service';
+import { getPhoneVerificationConfig } from '../../phoneVerification/config';
 import { getReleaseVersion } from '../../release/releaseVersion';
 
 // 站点数据相关路由
@@ -231,6 +232,21 @@ siteRouter.get('/status', async (c: HonoContext) => {
       passkey: {
         enabled: securityConfig?.passkey?.enabled !== false,
       },
+
+      // 客户端原生登录能力标识（旧版自建服缺少此字段时，iOS 自动回退网页登录）
+      auth: (() => {
+        const phoneConfig = getPhoneVerificationConfig();
+        return {
+          nativeLogin: true,
+          phoneVerification: {
+            enabled: phoneConfig.enabled,
+            methods: {
+              carrier: phoneConfig.carrierEnabled,
+              sms: phoneConfig.smsEnabled,
+            },
+          },
+        };
+      })(),
 
       // AI 配置状态（仅返回脱敏的能力开关，不返回 provider、model 或 API Key）
       ai: aiStatus,

@@ -30,7 +30,7 @@ export interface AppleNativeBindBody {
   email?: string;
 }
 
-class NativeAppleBindError extends Error {
+export class NativeAppleBindError extends Error {
   status: number;
 
   constructor(message: string, status = 400) {
@@ -42,7 +42,7 @@ class NativeAppleBindError extends Error {
 
 /// 验证客户端上送的原生 id_token：Apple JWKS 验签 + issuer/audience/nonce。
 /// 与网页流不同，这里的 token 来自客户端，签名必须验证，不可只解码 payload。
-async function verifyAppleIdentityToken(
+export async function verifyAppleIdentityToken(
   identityToken: string,
   nonce: string,
   config: AppleOAuthProviderConfig
@@ -71,7 +71,7 @@ async function verifyAppleIdentityToken(
   return payload;
 }
 
-function composeNativeName(body: AppleNativeBindBody): string | null {
+export function composeNativeName(body: AppleNativeBindBody): string | null {
   return [body.firstName, body.lastName].filter(Boolean).join(' ') || null;
 }
 

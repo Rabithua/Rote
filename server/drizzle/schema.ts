@@ -35,6 +35,10 @@ export const users = pgTable(
     username: varchar('username', { length: 100 }).notNull().unique(),
     // 邮箱是否已验证
     emailVerified: boolean('emailVerified').notNull().default(false),
+    phoneMasked: varchar('phoneMasked', { length: 32 }),
+    phoneHash: varchar('phoneHash', { length: 64 }).unique(),
+    phoneVerifiedAt: timestamp('phoneVerifiedAt', { withTimezone: true, precision: 6 }),
+    phoneVerifyMethod: varchar('phoneVerifyMethod', { length: 16 }),
     passwordhash: bytea('passwordhash'),
     salt: bytea('salt'),
     // 注意：authProvider, authProviderId, authProviderUsername 已移除

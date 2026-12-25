@@ -44,6 +44,7 @@ export interface SystemConfig {
       checkProfile: boolean;
       checkReactions: boolean;
     };
+    phoneVerification?: PhoneVerificationSettings;
     oauth?: {
       enabled?: boolean;
       providers?: Record<string, any>;
@@ -82,6 +83,20 @@ export interface SystemConfig {
       paused?: boolean;
     };
   };
+}
+
+export interface PhoneVerificationSettings {
+  enabled: boolean;
+  mode?: 'cn_only' | 'always';
+  accessKeyId?: string;
+  accessKeySecret?: string;
+  schemeCode?: string;
+  endpoint?: string;
+  signName?: string;
+  templateCode?: string;
+  smsValidMinutes?: number;
+  smsIntervalSeconds?: number;
+  codeLength?: number;
 }
 
 export type AdminHookEvent = 'user.registered' | 'note.public.created';

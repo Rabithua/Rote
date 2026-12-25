@@ -14,6 +14,7 @@ import {
   Settings,
   Shield,
   ShieldCheck,
+  Smartphone,
   Users,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -22,6 +23,7 @@ import useSWR from 'swr';
 import AIConfigTab from './components/AIConfigTab';
 import OAuthConfigTab from './components/OAuthConfigTab';
 import PermissionsTab from './components/PermissionsTab';
+import PhoneVerificationTab from './components/PhoneVerificationTab';
 import SiteConfigTab from './components/SiteConfigTab';
 import StorageConfigTab from './components/StorageConfigTab';
 import UIConfigTab from './components/UIConfigTab';
@@ -58,6 +60,7 @@ export default function AdminDashboard() {
     | 'moderation'
     | 'oauth'
     | 'permissions'
+    | 'phone'
     | 'site'
     | 'storage'
     | 'ui'
@@ -205,6 +208,15 @@ export default function AdminDashboard() {
             {t('tabs.oauth')}
           </Button>
           <Button
+            variant={activeTab === 'phone' ? 'default' : 'ghost'}
+            onClick={() => navigation.requestTabChange('phone')}
+            disabled={isNavigationLocked}
+            className="flex items-center gap-2 rounded-none"
+          >
+            <Smartphone className="size-4" />
+            {t('tabs.phoneVerification', '手机号验证')}
+          </Button>
+          <Button
             variant={activeTab === 'moderation' ? 'default' : 'ghost'}
             onClick={() => navigation.requestTabChange('moderation')}
             disabled={isNavigationLocked}
@@ -299,6 +311,24 @@ export default function AdminDashboard() {
               onMutate={mutate}
               onSaved={(oauth) =>
                 drafts.security.markSaved(securityConfig, { ...securityConfig, oauth })
+              }
+              hasUnsavedChanges={drafts.security.isDirty}
+            />
+          )}
+
+          {/* 手机号验证配置 */}
+          {activeTab === 'phone' && (
+            <PhoneVerificationTab
+              securityConfig={securityConfig}
+              setSecurityConfig={drafts.security.setValue}
+              isSaving={isSaving}
+              setIsSaving={setIsSaving}
+              onMutate={mutate}
+              onSaved={(phoneVerification) =>
+                drafts.security.markSaved(securityConfig, {
+                  ...securityConfig,
+                  phoneVerification,
+                })
               }
               hasUnsavedChanges={drafts.security.isDirty}
             />

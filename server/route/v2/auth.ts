@@ -20,6 +20,10 @@ import {
 import { LastLoginMethodError } from '../../authentication/loginMethods';
 import { AuthenticationPolicyError } from '../../authentication/policy';
 import { registerPasswordAccount } from '../../authentication/passwordRegistration';
+import { PhoneVerificationError } from '../../phoneVerification/errors';
+import { requiresPhoneVerificationForRequest } from '../../phoneVerification/region';
+import phoneVerificationRouter from '../../phoneVerification/routes';
+import { verifyPhoneVerifyToken, type VerifiedPhoneClaims } from '../../phoneVerification/tokens';
 import oauthRegistrationRouter from './authOAuthRegistration';
 
 // 认证相关路由
@@ -45,10 +49,33 @@ authRouter.post('/register', async (c: HonoContext) => {
     ip: getClientIp(c),
   });
 
+  let verifiedPhone: VerifiedPhoneClaims | undefined;
+  try {
+    if (requiresPhoneVerificationForRequest(c, parsed.data.storefront)) {
+      verifiedPhone = await verifyPhoneVerifyToken(parsed.data.phoneVerifyToken);
+    } else if (parsed.data.phoneVerifyToken) {
+      verifiedPhone = await verifyPhoneVerifyToken(parsed.data.phoneVerifyToken);
+    }
+  } catch (error) {
+    if (error instanceof PhoneVerificationError) {
+      return c.json(
+        { ...createResponse(null, error.message, error.status), errorCode: error.code },
+        error.status
+      );
+    }
+    throw error;
+  }
+
   let user: User;
   try {
-    user = await registerPasswordAccount(parsed.data);
+    user = await registerPasswordAccount(parsed.data, verifiedPhone);
   } catch (error) {
+    if (error instanceof PhoneVerificationError) {
+      return c.json(
+        { ...createResponse(null, error.message, error.status), errorCode: error.code },
+        error.status
+      );
+    }
     if (error instanceof AuthenticationPolicyError) {
       return c.json(
         { ...createResponse(null, error.message, error.status), errorCode: error.code },
@@ -96,6 +123,7 @@ authRouter.post('/register', async (c: HonoContext) => {
 });
 
 authRouter.route('/register/oauth', oauthRegistrationRouter);
+authRouter.route('/phone', phoneVerificationRouter);
 
 // 登录 (手动实现，不再使用 Passport)
 authRouter.post('/login', requireSecurityConfig, async (c: HonoContext) => {

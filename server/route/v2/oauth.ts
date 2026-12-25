@@ -21,6 +21,7 @@ import {
   completeNativeAppleBind,
   type AppleNativeBindBody,
 } from '../../oauthAccounts/nativeAppleBind';
+import { completeNativeAppleLogin } from '../../oauthAccounts/nativeAppleLogin';
 import { OAuthUnbindWouldPreventLogin } from '../../oauthAccounts/errors';
 import {
   validateRedirectUrl,
@@ -158,6 +159,38 @@ oauthRouter.get('/:provider/bind', authenticateJWT, async (c: HonoContext) => {
   } catch (error: any) {
     console.error(`OAuth bind initiation error for ${c.req.param('provider')}:`, error);
     return c.json(createResponse(null, error.message || 'Failed to initiate OAuth bind', 500), 500);
+  }
+});
+
+// 原生 Sign in with Apple 登录/注册（iOS 客户端直连，免网页授权）
+oauthRouter.post('/apple/login/native', async (c: HonoContext) => {
+  try {
+    const provider = oauthProviderRegistry.getProvider('apple');
+    if (!provider) {
+      return c.json(createResponse(null, `OAuth provider "apple" is not supported`, 404), 404);
+    }
+
+    const securityConfig = await getConfig<SecurityConfig>('security');
+    if (!securityConfig?.oauth?.enabled) {
+      throw new Error('OAuth is disabled');
+    }
+    const providerConfig = securityConfig.oauth.providers?.apple as
+      | AppleOAuthProviderConfig
+      | undefined;
+    if (!providerConfig || providerConfig.enabled === false) {
+      throw new Error('OAuth provider "apple" is not configured');
+    }
+    await provider.validateConfig(providerConfig);
+
+    const body = (await c.req.json().catch(() => ({}))) as AppleNativeBindBody;
+    return await completeNativeAppleLogin(c, providerConfig, body);
+  } catch (error: any) {
+    console.error('Native Apple login error:', error);
+    const status = typeof error?.status === 'number' ? error.status : 500;
+    return c.json(
+      createResponse(null, error.message || 'Native Apple login failed', status),
+      status
+    );
   }
 });
 
