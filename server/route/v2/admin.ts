@@ -210,13 +210,17 @@ adminRouter.put('/settings', authenticateJWT, requireSuperAdmin, async (c: HonoC
           403
         );
       }
-      const resolvedPatch = {
-        ...patch,
-        oauth: resolveMaskedOAuthProviderSecrets(patch.oauth, existingSecurity) ?? patch.oauth,
-        phoneVerification:
-          resolveMaskedPhoneVerificationSecrets(patch.phoneVerification, existingSecurity) ??
+      const resolvedPatch: SecuritySettingsUpdate = { ...patch };
+      if (patch.oauth !== undefined) {
+        resolvedPatch.oauth = (resolveMaskedOAuthProviderSecrets(patch.oauth, existingSecurity) ??
+          patch.oauth) as SecuritySettingsUpdate['oauth'];
+      }
+      if (patch.phoneVerification !== undefined) {
+        resolvedPatch.phoneVerification = (resolveMaskedPhoneVerificationSecrets(
           patch.phoneVerification,
-      } as SecuritySettingsUpdate;
+          existingSecurity
+        ) ?? patch.phoneVerification) as SecuritySettingsUpdate['phoneVerification'];
+      }
       const saved = await updateConfig<SecurityConfig>(
         'security',
         async (existing) => {

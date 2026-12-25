@@ -68,6 +68,23 @@ describe('security settings ownership', () => {
       oauth: { enabled: true, providers: {} },
     });
     expect(mergeSecuritySettings(existing, {})).toEqual(existing);
+    expect(
+      mergeSecuritySettings(
+        {
+          ...existing,
+          phoneVerification: { enabled: true, mode: 'cn_only', accessKeyId: 'ak' },
+        },
+        {
+          oauth: undefined,
+          phoneVerification: undefined,
+          allowCustomReactions: false,
+        }
+      )
+    ).toEqual({
+      ...existing,
+      phoneVerification: { enabled: true, mode: 'cn_only', accessKeyId: 'ak' },
+      allowCustomReactions: false,
+    });
   });
 
   it('normalizes both released policy spellings without retaining an obsolete conflicting value', () => {

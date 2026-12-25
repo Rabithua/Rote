@@ -258,7 +258,12 @@ export function mergeSecuritySettings(
   existing: SecurityConfig,
   update: SecuritySettingsUpdate
 ): SecurityConfig {
-  const merged = { ...existing, ...update };
+  const merged = { ...existing };
+  for (const [key, value] of Object.entries(update)) {
+    if (value !== undefined) {
+      (merged as Record<string, unknown>)[key] = value;
+    }
+  }
   // Keep the released alias synchronized when either client spelling is submitted.
   if (
     update.requireCertifiedUserForExplore !== undefined ||
