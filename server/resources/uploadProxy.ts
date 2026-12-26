@@ -93,7 +93,13 @@ export async function uploadDerivedObject(token: string, request: Request): Prom
   await storeObjectStream(
     payload.key,
     // pipeline forwards a source error (client abort) to the limiter; .pipe() would leave it unhandled
-    pipeline(Readable.fromWeb(request.body as never), limiter, () => undefined),
+    // Readable.from consumes the web stream lazily; Readable.fromWeb can lose
+    // source errors that arrive before the consumer attaches in Bun.
+    pipeline(
+      Readable.from(request.body as unknown as AsyncIterable<Uint8Array>),
+      limiter,
+      () => undefined
+    ),
     payload.contentType
   );
 }

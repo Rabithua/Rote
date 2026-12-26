@@ -264,6 +264,48 @@ describe('single remote attachment migration', () => {
     expect(received).toBeLessThanOrEqual(3);
   });
 
+  test('rejects a source error that arrives before storage starts consuming', async () => {
+    const deps = dependencies();
+    deps.values.fetcher = async () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new Uint8Array([1, 2, 3]));
+            setTimeout(() => controller.error(new Error('client-abort')), 10);
+          },
+        }),
+        { headers: { 'content-type': 'image/png' } }
+      );
+    deps.values.storeObjectStream = async (_key: string, body: Readable) => {
+      // 模拟 CreateMultipartUpload 往返完成后才开始消费流。
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      for await (const _chunk of body) {
+        // 消费流以检查错误是否正确传播。
+      }
+      return { url: 'https://cdn.example/image.png' };
+    };
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await expect(
+        Promise.race([
+          migrateOneRemoteAttachment('user-1', attachment(), deps.values as never),
+          new Promise<never>((_resolve, reject) => {
+            timer = setTimeout(
+              () => reject(new Error('migration hung waiting for the source stream')),
+              1000
+            );
+          }),
+        ])
+      ).rejects.toMatchObject<RemoteAttachmentMigrationError>({
+        code: 'remote_attachment_storage_unavailable',
+        status: 503,
+      });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  });
+
   test('limits concurrent work and refills the queue', async () => {
     const limiter = createRemoteAttachmentLimiter(3, 20);
     let active = 0;
