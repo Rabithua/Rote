@@ -1627,7 +1627,7 @@
       },
       "moderation": {
         "title": "Content Safety & Audit Logs",
-        "description": "Connects Aliyun Content Safety Plus (text, image, and LLM guardrails) with optional local override rules for public content, profiles, and AI chat (private notes are unaffected).",
+        "description": "Connects Tencent Cloud Content Moderation (TMS text + IMS image) with optional local rules for public notes, profiles, custom reactions, and public images (private notes and AI chat are unaffected).",
         "activeWordsBadge": "Active terms: {{count}}",
         "todayBlockedBadge": "Blocked today: {{count}}",
         "totalBlockedBadge": "Total blocked: {{count}}",
@@ -1667,7 +1667,7 @@
         "saveSuccess": "Content safety settings saved and applied",
         "saveFailed": "Save failed: {{error}}",
         "testTitle": "Live Rule Tester",
-        "testDesc": "Test Aliyun Content Safety Plus and local rules in real time without writing to audit logs.",
+        "testDesc": "Test Tencent Cloud Content Moderation and local rules in real time without writing to audit logs.",
         "testPlaceholder": "Enter sample text to test against active rules",
         "testEmptyWarning": "Please enter text to test first",
         "testButton": "Run Test",

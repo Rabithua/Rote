@@ -1627,7 +1627,7 @@
       },
       "moderation": {
         "title": "コンテンツ安全・監査ログ",
-        "description": "Aliyun Content Safety Plus（テキスト・画像・LLM ガードレール）および任意のローカル補足ルールで公開コンテンツ・プロフィール・AI チャットを検査します（非公開ノートは対象外）。",
+        "description": "Tencent Cloud コンテンツモデレーション（TMS テキスト + IMS 画像）および任意のローカル補足ルールで公開ノート・プロフィール・カスタムリアクション・公開画像を検査します（非公開ノートと AI チャットは対象外）。",
         "activeWordsBadge": "有効語数：{{count}}",
         "todayBlockedBadge": "本日のブロック：{{count}}",
         "totalBlockedBadge": "累計ブロック：{{count}}",
@@ -1667,7 +1667,7 @@
         "saveSuccess": "コンテンツ安全設定を保存しました",
         "saveFailed": "保存に失敗しました：{{error}}",
         "testTitle": "ルールオンラインテスト",
-        "testDesc": "Aliyun Content Safety Plus とローカルルールの判定結果をリアルタイムに確認します（監査ログには記録されません）。",
+        "testDesc": "Tencent Cloud コンテンツモデレーションとローカルルールの判定結果をリアルタイムに確認します（監査ログには記録されません）。",
         "testPlaceholder": "テストするテキストを入力してください",
         "testEmptyWarning": "先にテストするテキストを入力してください",
         "testButton": "テスト実行",
