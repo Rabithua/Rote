@@ -44,7 +44,7 @@ function securityPolicy(config: SystemConfig['security']) {
   return config?.requireCertifiedUserForExplore ?? config?.requireVerifiedEmailForExplore ?? false;
 }
 function customReactionsPolicy(config: SystemConfig['security']) {
-  return config?.allowCustomReactions === true;
+  return config?.allowCustomReactions !== false;
 }
 export function useUiAutosave(options: UiAutosaveOptions) {
   const { mutate } = useSWRConfig();

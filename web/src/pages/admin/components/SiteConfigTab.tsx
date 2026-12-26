@@ -1,3 +1,4 @@
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -5,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { put } from '@/utils/api';
+import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -39,6 +41,8 @@ export default function SiteConfigTab({
   const { t } = useTranslation('translation', { keyPrefix: 'pages.admin' });
   const { mutate: globalMutate } = useSWRConfig();
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [icpExpanded, setIcpExpanded] = useState(false);
+  const hasIcpRecord = Boolean(siteConfig?.icpRecord?.trim());
   const metaTagsValue = siteConfig?.customMetaTags ?? '';
   const metaTagsBytes = new TextEncoder().encode(metaTagsValue).byteLength;
 
@@ -231,25 +235,6 @@ export default function SiteConfigTab({
           />
         </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="icpRecord">{t('site.icpRecord')}</Label>
-          <Input
-            id="icpRecord"
-            value={siteConfig?.icpRecord || ''}
-            onChange={(e) =>
-              setSiteConfig({
-                ...(siteConfig || {}),
-                name: siteConfig?.name || '',
-                frontendUrl: siteConfig?.frontendUrl || '',
-                description: siteConfig?.description || '',
-                icpRecord: e.target.value,
-              })
-            }
-            placeholder="京ICP备12345678号"
-          />
-          <p className="text-muted-foreground text-xs">{t('site.icpRecordDescription')}</p>
-        </div>
-
         {isSuperAdmin && (
           <div className="space-y-2">
             <Label htmlFor="customMetaTags">{t('site.customMetaTags.title')}</Label>
@@ -308,6 +293,53 @@ export default function SiteConfigTab({
             </div>
           </div>
         )}
+
+        <div className="rounded-lg border">
+          <button
+            type="button"
+            aria-expanded={icpExpanded}
+            onClick={() => setIcpExpanded((open) => !open)}
+            className="hover:bg-muted/40 flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors"
+          >
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-medium">{t('site.icpCollapsibleTitle')}</span>
+                {hasIcpRecord && (
+                  <Badge variant="secondary" className="text-[11px]">
+                    {t('site.configuredBadge')}
+                  </Badge>
+                )}
+              </div>
+              <p className="text-muted-foreground text-xs">{t('site.icpCollapsibleDesc')}</p>
+            </div>
+            <ChevronDown
+              className={`text-muted-foreground size-4 shrink-0 transition-transform ${
+                icpExpanded ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+
+          {icpExpanded && (
+            <div className="space-y-2 border-t px-4 py-4">
+              <Label htmlFor="icpRecord">{t('site.icpRecord')}</Label>
+              <Input
+                id="icpRecord"
+                value={siteConfig?.icpRecord || ''}
+                onChange={(e) =>
+                  setSiteConfig({
+                    ...(siteConfig || {}),
+                    name: siteConfig?.name || '',
+                    frontendUrl: siteConfig?.frontendUrl || '',
+                    description: siteConfig?.description || '',
+                    icpRecord: e.target.value,
+                  })
+                }
+                placeholder={t('site.icpRecordPlaceholder')}
+              />
+              <p className="text-muted-foreground text-xs">{t('site.icpRecordDescription')}</p>
+            </div>
+          )}
+        </div>
       </CardContent>
     </AdminSettingsPanel>
   );

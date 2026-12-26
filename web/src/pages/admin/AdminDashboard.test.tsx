@@ -185,4 +185,40 @@ describe('admin settings unsaved changes integration', () => {
     expect(screen.getByLabelText('ui.apiRateLimit')).toHaveValue(5);
     expect(put).not.toHaveBeenCalled();
   });
+
+  it('hides the compliance tab by default and folds ICP filing while keeping custom meta and head visible', async () => {
+    await mount();
+    expect(screen.queryByRole('button', { name: 'tabs.compliance' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'tabs.moderation' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'tabs.phoneVerification' })
+    ).not.toBeInTheDocument();
+
+    tab('site');
+    expect(screen.getByLabelText('site.customMetaTags.title')).toBeVisible();
+    expect(screen.getByLabelText('site.customHeadScripts.title')).toBeVisible();
+    expect(screen.queryByLabelText('site.icpRecord')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /site\.icpCollapsibleTitle/ }));
+    expect(screen.getByLabelText('site.icpRecord')).toBeVisible();
+  });
+
+  it('shows a single collapsible compliance tab when CN_COMPLIANCE_ENABLED is true', async () => {
+    serverConfig = {
+      ...serverConfig,
+      features: { cnComplianceEnabled: true },
+    };
+    await mount();
+
+    tab('compliance');
+    const moderationTrigger = screen.getByRole('button', { name: /moderation\.title/ });
+    const phoneTrigger = screen.getByRole('button', { name: /phoneVerification\.title/ });
+    expect(moderationTrigger).toHaveAttribute('aria-expanded', 'false');
+    expect(phoneTrigger).toHaveAttribute('aria-expanded', 'false');
+    expect(get).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(phoneTrigger);
+    expect(phoneTrigger).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('phoneVerification.enabled')).toBeVisible();
+  });
 });

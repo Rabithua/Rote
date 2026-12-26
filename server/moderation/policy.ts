@@ -1,17 +1,26 @@
 import type {
   BuiltinLexiconCategory,
   ContentModerationConfig,
+  ModerationFailurePolicy,
   SecurityConfig,
+  TencentBlockSuggestion,
+  TencentContentModerationConfig,
 } from '../types/config';
 import {
-  ALL_BUILTIN_LEXICON_CATEGORIES,
+  DEFAULT_TENCENT_IMS_ENDPOINT,
+  DEFAULT_TENCENT_REGION,
+  DEFAULT_TENCENT_TIMEOUT_MS,
+  DEFAULT_TENCENT_TMS_ENDPOINT,
+  type ResolvedTencentModerationConfig,
+} from './tencentModeration';
+import {
   BUILTIN_LEXICON_CATEGORY_META,
   getBuiltinCategoryWords,
   isBuiltinLexiconCategory,
 } from './lexicon';
 
-export type ModerationScene = 'public_note' | 'profile' | 'reaction';
-export type ModerationCategory = BuiltinLexiconCategory | 'custom';
+export type ModerationScene = 'public_note' | 'profile' | 'reaction' | 'image';
+export type ModerationCategory = BuiltinLexiconCategory | 'custom' | 'tencent';
 
 export interface ResolvedContentModerationConfig {
   enabled: boolean;
@@ -21,6 +30,8 @@ export interface ResolvedContentModerationConfig {
   checkPublicNotes: boolean;
   checkProfile: boolean;
   checkReactions: boolean;
+  checkImages: boolean;
+  tencent: ResolvedTencentModerationConfig;
 }
 
 export interface ModerationHit {
@@ -34,23 +45,42 @@ export const CUSTOM_CATEGORY_LABEL = '自定义词库';
 
 export const DEFAULT_BLOCK_WORDS: readonly string[] = ['违禁测试词'];
 
+export const DEFAULT_TENCENT_MODERATION_CONFIG: ResolvedTencentModerationConfig = {
+  enabled: false,
+  configured: false,
+  envConfigured: false,
+  secretId: '',
+  secretKey: '',
+  region: DEFAULT_TENCENT_REGION,
+  tmsEndpoint: DEFAULT_TENCENT_TMS_ENDPOINT,
+  imsEndpoint: DEFAULT_TENCENT_IMS_ENDPOINT,
+  timeoutMs: DEFAULT_TENCENT_TIMEOUT_MS,
+  blockSuggestion: 'Block',
+  failurePolicy: 'fail_open',
+  textBizType: '',
+  imageBizType: '',
+};
+
 export const DEFAULT_CONTENT_MODERATION_CONFIG: ResolvedContentModerationConfig = {
-  enabled: true,
-  builtinCategories: [...ALL_BUILTIN_LEXICON_CATEGORIES],
+  enabled: false,
+  builtinCategories: [],
   blockWords: [...DEFAULT_BLOCK_WORDS],
   allowWords: [],
   checkPublicNotes: true,
   checkProfile: true,
   checkReactions: true,
+  checkImages: true,
+  tencent: { ...DEFAULT_TENCENT_MODERATION_CONFIG },
 };
 
 export function getModerationCategoryLabel(category: ModerationCategory): string {
   if (category === 'custom') return CUSTOM_CATEGORY_LABEL;
+  if (category === 'tencent') return '腾讯云内容安全';
   return BUILTIN_LEXICON_CATEGORY_META[category]?.label ?? category;
 }
 
 export function isCustomReactionAllowed(securityConfig?: Partial<SecurityConfig> | null): boolean {
-  return securityConfig?.allowCustomReactions === true;
+  return securityConfig?.allowCustomReactions !== false;
 }
 
 function dedupeWords(words: readonly string[]): string[] {
@@ -68,26 +98,117 @@ function dedupeWords(words: readonly string[]): string[] {
   return result;
 }
 
+function nonEmptyString(...candidates: Array<string | undefined>): string {
+  for (const candidate of candidates) {
+    const trimmed = candidate?.trim();
+    if (trimmed) return trimmed;
+  }
+  return '';
+}
+
+function clampInt(
+  value: number | string | undefined,
+  fallback: number,
+  min: number,
+  max: number
+): number {
+  const parsed =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && value.trim()
+        ? Number.parseInt(value, 10)
+        : Number.NaN;
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(Math.max(Math.trunc(parsed), min), max);
+}
+
+function normalizeFailurePolicy(raw: string | undefined): ModerationFailurePolicy {
+  return raw?.trim().toLowerCase() === 'fail_closed' ? 'fail_closed' : 'fail_open';
+}
+
+function normalizeTencentSuggestionThreshold(raw: string | undefined): TencentBlockSuggestion {
+  return raw?.trim().toLowerCase() === 'review' ? 'Review' : 'Block';
+}
+
+export function resolveTencentModerationConfig(
+  stored?: Partial<TencentContentModerationConfig> | null,
+  env: NodeJS.ProcessEnv = process.env
+): ResolvedTencentModerationConfig {
+  const envSecretId = nonEmptyString(env.TENCENT_MODERATION_SECRET_ID);
+  const envSecretKey = nonEmptyString(env.TENCENT_MODERATION_SECRET_KEY);
+  const envConfigured = Boolean(envSecretId && envSecretKey);
+
+  const secretId = nonEmptyString(stored?.secretId, envSecretId);
+  const secretKey = nonEmptyString(stored?.secretKey, envSecretKey);
+  const region =
+    nonEmptyString(stored?.region, env.TENCENT_MODERATION_REGION) || DEFAULT_TENCENT_REGION;
+  const tmsEndpoint = (
+    nonEmptyString(stored?.tmsEndpoint, env.TENCENT_TMS_ENDPOINT) || DEFAULT_TENCENT_TMS_ENDPOINT
+  ).replace(/\/+$/, '');
+  const imsEndpoint = (
+    nonEmptyString(stored?.imsEndpoint, env.TENCENT_IMS_ENDPOINT) || DEFAULT_TENCENT_IMS_ENDPOINT
+  ).replace(/\/+$/, '');
+  const timeoutMs = clampInt(
+    stored?.timeoutMs ?? env.TENCENT_MODERATION_TIMEOUT_MS,
+    DEFAULT_TENCENT_TIMEOUT_MS,
+    1000,
+    30_000
+  );
+  const blockSuggestion = normalizeTencentSuggestionThreshold(
+    stored?.blockSuggestion ?? env.TENCENT_MODERATION_BLOCK_SUGGESTION
+  );
+  const failurePolicy = normalizeFailurePolicy(
+    stored?.failurePolicy ?? env.TENCENT_MODERATION_FAILURE_POLICY
+  );
+  const flagEnabled =
+    stored?.enabled !== undefined
+      ? Boolean(stored.enabled)
+      : env.TENCENT_MODERATION_ENABLED?.trim().toLowerCase() === 'true';
+
+  return {
+    enabled: flagEnabled,
+    configured: Boolean(secretId && secretKey),
+    envConfigured,
+    secretId,
+    secretKey,
+    region,
+    tmsEndpoint,
+    imsEndpoint,
+    timeoutMs,
+    blockSuggestion,
+    failurePolicy,
+    textBizType: nonEmptyString(stored?.textBizType, env.TENCENT_TMS_BIZ_TYPE),
+    imageBizType: nonEmptyString(stored?.imageBizType, env.TENCENT_IMS_BIZ_TYPE),
+  };
+}
+
 export function resolveContentModerationConfig(
-  securityConfig?: Partial<SecurityConfig> | null
+  securityConfig?: Partial<SecurityConfig> | null,
+  env: NodeJS.ProcessEnv = process.env
 ): ResolvedContentModerationConfig {
   const configured = securityConfig?.contentModeration as
     | Partial<ContentModerationConfig>
     | undefined;
+  const tencent = resolveTencentModerationConfig(configured?.tencent, env);
+
+  const envAutoEnabled = tencent.enabled && tencent.configured;
+
   if (!configured) {
     return {
       ...DEFAULT_CONTENT_MODERATION_CONFIG,
-      builtinCategories: [...DEFAULT_CONTENT_MODERATION_CONFIG.builtinCategories],
+      enabled: envAutoEnabled,
+      builtinCategories: [],
       blockWords: [...DEFAULT_CONTENT_MODERATION_CONFIG.blockWords],
       allowWords: [],
+      tencent,
     };
   }
   const builtinCategories = Array.isArray(configured.builtinCategories)
     ? Array.from(new Set(configured.builtinCategories.filter(isBuiltinLexiconCategory)))
-    : [...ALL_BUILTIN_LEXICON_CATEGORIES];
+    : [];
 
   return {
-    enabled: configured.enabled ?? true,
+    enabled: configured.enabled ?? envAutoEnabled,
     builtinCategories,
     blockWords: Array.isArray(configured.blockWords)
       ? dedupeWords(configured.blockWords)
@@ -96,7 +217,50 @@ export function resolveContentModerationConfig(
     checkPublicNotes: configured.checkPublicNotes ?? true,
     checkProfile: configured.checkProfile ?? true,
     checkReactions: configured.checkReactions ?? true,
+    checkImages: configured.checkImages ?? true,
+    tencent,
   };
+}
+
+/**
+ * Returns admin-safe moderation settings without leaking environment fallback credentials into
+ * editable form fields (preventing masked placeholders from being persisted over env fallbacks).
+ */
+export function buildAdminModerationConfig(
+  securityConfig?: Partial<SecurityConfig> | null,
+  env: NodeJS.ProcessEnv = process.env
+): ResolvedContentModerationConfig {
+  const resolved = resolveContentModerationConfig(securityConfig, env);
+  const storedTencent = securityConfig?.contentModeration?.tencent;
+  return {
+    ...resolved,
+    tencent: {
+      ...resolved.tencent,
+      secretId: storedTencent?.secretId?.trim() ?? '',
+      secretKey: storedTencent?.secretKey?.trim() ?? '',
+    },
+  };
+}
+
+const MARKDOWN_IMAGE_URL_RE = /!\[[^\]]*]\(\s*(https?:\/\/[^\s)"']+)[^)]*\)/gi;
+
+export function extractMarkdownImageUrls(texts: Array<string | null | undefined>): string[] {
+  const seen = new Set<string>();
+  const urls: string[] = [];
+  for (const text of texts) {
+    if (!text) continue;
+    MARKDOWN_IMAGE_URL_RE.lastIndex = 0;
+    let match: RegExpExecArray | null = MARKDOWN_IMAGE_URL_RE.exec(text);
+    while (match) {
+      const candidate = match[1]?.trim();
+      if (candidate && !seen.has(candidate)) {
+        seen.add(candidate);
+        urls.push(candidate);
+      }
+      match = MARKDOWN_IMAGE_URL_RE.exec(text);
+    }
+  }
+  return urls;
 }
 
 export function normalizeTextForModeration(input: string): string {

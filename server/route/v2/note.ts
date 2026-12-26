@@ -48,6 +48,7 @@ notesRouter.post('/', authenticateJWT, bodyTypeCheck, async (c: HonoContext) => 
       content: input.content,
       tags: input.tags,
       articleId,
+      attachmentIds: input.attachmentIds,
       user,
       ip: getClientIp(c),
     });
@@ -500,6 +501,10 @@ notesRouter.put('/:id', authenticateJWT, bodyTypeCheck, async (c: HonoContext) =
       content: input.content ?? existingNote.content,
       tags: input.tags ?? existingNote.tags,
       articleId: nextArticleId,
+      attachmentIds: input.attachmentIds,
+      noteId: id,
+      skipExistingNoteAttachments: existingNote.state === 'public',
+      previousContent: existingNote.content,
       user,
       ip: getClientIp(c),
     });

@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SystemConfig } from '../types';
 import OAuthConfigTab from './OAuthConfigTab';
-import SecurityConfigTab from './SecurityConfigTab';
 import UIConfigTab from './UIConfigTab';
 
 const { put, onMutate, translate } = vi.hoisted(() => ({
@@ -46,7 +45,7 @@ const cachedSecurityConfig = {
   },
 };
 
-function SettingsPage({ tab }: { tab: 'ui' | 'security' | 'oauth' }) {
+function SettingsPage({ tab }: { tab: 'ui' | 'oauth' }) {
   const [securityConfig, setSecurityConfig] =
     useState<SystemConfig['security']>(cachedSecurityConfig);
   const [uiConfig] = useState<SystemConfig['ui']>({
@@ -60,7 +59,7 @@ function SettingsPage({ tab }: { tab: 'ui' | 'security' | 'oauth' }) {
   if (tab === 'ui') {
     return <UIConfigTab uiConfig={uiConfig} securityConfig={securityConfig} onMutate={onMutate} />;
   }
-  return tab === 'security' ? <SecurityConfigTab {...props} /> : <OAuthConfigTab {...props} />;
+  return <OAuthConfigTab {...props} />;
 }
 
 describe('admin security configuration ownership', () => {
@@ -70,23 +69,19 @@ describe('admin security configuration ownership', () => {
     put.mockResolvedValue({});
   });
 
-  it.each(['ui', 'security'] as const)(
-    '%s saves only its policy, even when the page cached root keys and unrelated settings',
-    async (tab) => {
-      render(<SettingsPage tab={tab} />);
-      const policySwitch = screen.getAllByRole('switch')[tab === 'ui' ? 2 : 0];
-      expect(policySwitch).toBeChecked();
-      fireEvent.click(policySwitch);
-      if (tab === 'security') fireEvent.click(screen.getByRole('button', { name: 'save' }));
+  it('ui saves only its policy, even when the page cached root keys and unrelated settings', async () => {
+    render(<SettingsPage tab="ui" />);
+    const policySwitch = screen.getAllByRole('switch')[2];
+    expect(policySwitch).toBeChecked();
+    fireEvent.click(policySwitch);
 
-      await waitFor(() => expect(onMutate).toHaveBeenCalledOnce());
-      expect(put).toHaveBeenCalledWith('/admin/settings', {
-        group: 'security',
-        config: { requireCertifiedUserForExplore: false },
-      });
-      expect(put).toHaveBeenCalledOnce();
-    }
-  );
+    await waitFor(() => expect(onMutate).toHaveBeenCalledOnce());
+    expect(put).toHaveBeenCalledWith('/admin/settings', {
+      group: 'security',
+      config: { requireCertifiedUserForExplore: false },
+    });
+    expect(put).toHaveBeenCalledOnce();
+  });
 
   it('saves the complete OAuth configuration and no fields owned by another settings page', async () => {
     render(<SettingsPage tab="oauth" />);
@@ -117,7 +112,7 @@ describe('admin security configuration ownership', () => {
     put.mockRejectedValueOnce({
       response: { data: { message: 'security_signing_keys_not_editable' } },
     });
-    render(<SettingsPage tab="security" />);
+    render(<SettingsPage tab="oauth" />);
     fireEvent.click(screen.getByRole('button', { name: 'save' }));
 
     await waitFor(() =>

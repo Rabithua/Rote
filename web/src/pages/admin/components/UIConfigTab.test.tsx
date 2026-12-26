@@ -77,11 +77,12 @@ describe('system settings autosave', () => {
       group: 'security',
       config: { requireCertifiedUserForExplore: true },
     });
+    expect(screen.getByRole('switch', { name: 'security.allowCustomReactions' })).toBeChecked();
     toggle('security.allowCustomReactions');
-    await waitFor(() => expect(onSaved).toHaveBeenCalledWith({ allowCustomReactions: true }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith({ allowCustomReactions: false }));
     expect(put).toHaveBeenLastCalledWith('/admin/settings', {
       group: 'security',
-      config: { allowCustomReactions: true },
+      config: { allowCustomReactions: false },
     });
   });
 

@@ -1,3 +1,4 @@
+import { isCnComplianceEnabled } from '../compliance/config';
 import type { PhoneVerificationSettings, SecurityConfig } from '../types/config';
 import { getGlobalConfig } from '../utils/config';
 
@@ -59,7 +60,7 @@ export function resolvePhoneVerificationConfig(
   const endpoint = (
     nonEmptyString(stored?.endpoint, env.ALIYUN_DYPNS_ENDPOINT) || 'https://dypnsapi.aliyuncs.com'
   ).replace(/\/+$/, '');
-  const signName = nonEmptyString(stored?.signName, env.ALIYUN_DYPNS_SIGN_NAME) || '恒创联众';
+  const signName = nonEmptyString(stored?.signName, env.ALIYUN_DYPNS_SIGN_NAME);
   const templateCode =
     nonEmptyString(stored?.templateCode, env.ALIYUN_DYPNS_TEMPLATE_CODE) || '100001';
   const smsValidMinutes = clampInt(
@@ -86,7 +87,8 @@ export function resolvePhoneVerificationConfig(
       ? stored.enabled
       : env.PHONE_VERIFICATION_ENABLED?.trim().toLowerCase() === 'true';
   const hasCredentials = Boolean(accessKeyId && accessKeySecret);
-  const enabled = flagEnabled && hasCredentials && Boolean(tokenSecret);
+  const enabled =
+    isCnComplianceEnabled(env) && flagEnabled && hasCredentials && Boolean(tokenSecret);
   const carrierEnabled = enabled && Boolean(schemeCode);
   const smsEnabled = enabled && Boolean(signName && templateCode);
 

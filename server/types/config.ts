@@ -60,6 +60,23 @@ export type BuiltinLexiconCategory =
   | 'pornography'
   | 'illegal_black';
 
+export type TencentBlockSuggestion = 'Block' | 'Review';
+export type ModerationFailurePolicy = 'fail_open' | 'fail_closed';
+
+export interface TencentContentModerationConfig {
+  enabled: boolean;
+  secretId?: string;
+  secretKey?: string;
+  region?: string;
+  tmsEndpoint?: string;
+  imsEndpoint?: string;
+  timeoutMs?: number;
+  blockSuggestion?: TencentBlockSuggestion;
+  failurePolicy?: ModerationFailurePolicy;
+  textBizType?: string;
+  imageBizType?: string;
+}
+
 export interface ContentModerationConfig {
   enabled: boolean;
   builtinCategories?: BuiltinLexiconCategory[];
@@ -68,6 +85,8 @@ export interface ContentModerationConfig {
   checkPublicNotes: boolean;
   checkProfile: boolean;
   checkReactions: boolean;
+  checkImages?: boolean;
+  tencent?: TencentContentModerationConfig;
 }
 
 export interface PhoneVerificationSettings {

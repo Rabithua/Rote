@@ -5,7 +5,9 @@ import {
   loadBuiltinLexicon,
 } from './lexicon';
 import {
+  buildAdminModerationConfig,
   DEFAULT_BLOCK_WORDS,
+  extractMarkdownImageUrls,
   findBlockedWord,
   findBlockedWordWithConfig,
   getActiveModerationWordCount,
@@ -15,21 +17,30 @@ import {
   resolveContentModerationConfig,
 } from './policy';
 import { isPresetReaction, mayAddReaction } from '../reactions/policy';
-import { parseSecuritySettingsUpdate } from '../settings/securitySettings';
+import {
+  MASKED_SECRET,
+  contentModerationCredentialChanges,
+  maskContentModerationSecretsForAdmin,
+  resolveMaskedContentModerationSecrets,
+} from '../settings/adminSecrets';
+import { parseSecuritySettingsUpdate, readSecuritySettings } from '../settings/securitySettings';
 
 describe('content moderation & reaction policy', () => {
-  it('defaults to disabling custom reactions and enabling moderation with 4 built-in categories', () => {
-    expect(isCustomReactionAllowed(null)).toBe(false);
+  it('defaults to enabling custom reactions and keeping moderation low-sensitivity (disabled, empty builtin lexicon, Block-only fail-open)', () => {
+    expect(isCustomReactionAllowed(null)).toBe(true);
+    expect(isCustomReactionAllowed({ allowCustomReactions: false })).toBe(false);
     expect(isCustomReactionAllowed({ allowCustomReactions: true })).toBe(true);
 
     const cfg = resolveContentModerationConfig(null);
-    expect(cfg.enabled).toBe(true);
+    expect(cfg.enabled).toBe(false);
     expect(cfg.checkPublicNotes).toBe(true);
     expect(cfg.checkProfile).toBe(true);
     expect(cfg.checkReactions).toBe(true);
-    expect(cfg.builtinCategories).toEqual([...ALL_BUILTIN_LEXICON_CATEGORIES]);
+    expect(cfg.builtinCategories).toEqual([]);
     expect(cfg.blockWords).toEqual([...DEFAULT_BLOCK_WORDS]);
     expect(cfg.allowWords).toEqual([]);
+    expect(cfg.tencent.blockSuggestion).toBe('Block');
+    expect(cfg.tencent.failurePolicy).toBe('fail_open');
 
     const catalog = getBuiltinLexiconCatalog();
     expect(catalog.length).toBe(4);
@@ -38,7 +49,7 @@ describe('content moderation & reaction policy', () => {
     }
     expect(
       getActiveModerationWordCount({
-        builtinCategories: cfg.builtinCategories,
+        builtinCategories: ALL_BUILTIN_LEXICON_CATEGORIES,
         blockWords: cfg.blockWords,
       })
     ).toBeGreaterThan(3000);
@@ -216,5 +227,118 @@ describe('content moderation & reaction policy', () => {
     expect(
       getStartOfDayInTimeZone(new Date('2026-12-25T01:30:00.000Z'), 'Asia/Shanghai').toISOString()
     ).toBe('2026-12-24T16:00:00.000Z');
+  });
+
+  it('validates Tencent moderation config, masks secrets, and resolves env fallbacks without leaking secrets', () => {
+    const parsed = parseSecuritySettingsUpdate({
+      contentModeration: {
+        enabled: true,
+        builtinCategories: [],
+        blockWords: [],
+        allowWords: [],
+        checkPublicNotes: true,
+        checkProfile: true,
+        checkReactions: true,
+        checkImages: true,
+        tencent: {
+          enabled: true,
+          secretId: 'AKIDtestDemo',
+          secretKey: 'secret-value',
+          region: 'ap-shanghai',
+          tmsEndpoint: 'https://tms.tencentcloudapi.com',
+          imsEndpoint: 'https://ims.tencentcloudapi.com',
+          timeoutMs: 3000,
+          blockSuggestion: 'Review',
+          failurePolicy: 'fail_closed',
+          textBizType: 'rote_text',
+          imageBizType: 'rote_image',
+        },
+      },
+    });
+    expect(parsed.contentModeration?.checkImages).toBe(true);
+    expect(parsed.contentModeration?.tencent?.blockSuggestion).toBe('Review');
+
+    const masked = maskContentModerationSecretsForAdmin(parsed.contentModeration);
+    expect(masked?.tencent?.secretKey).toBe(MASKED_SECRET);
+
+    const existing = { contentModeration: parsed.contentModeration };
+    expect(contentModerationCredentialChanges(masked, existing)).toBe(false);
+    expect(
+      contentModerationCredentialChanges(
+        { tencent: { secretId: 'AKIDchanged', secretKey: MASKED_SECRET } },
+        existing
+      )
+    ).toBe(true);
+    expect(resolveMaskedContentModerationSecrets(masked, existing)?.tencent?.secretKey).toBe(
+      'secret-value'
+    );
+
+    const redacted = readSecuritySettings(existing);
+    expect(redacted.contentModeration?.tencent?.secretKey).toBe(MASKED_SECRET);
+
+    const envResolved = resolveContentModerationConfig(null, {
+      TENCENT_MODERATION_ENABLED: 'true',
+      TENCENT_MODERATION_SECRET_ID: 'env-id',
+      TENCENT_MODERATION_SECRET_KEY: 'env-key',
+      TENCENT_MODERATION_BLOCK_SUGGESTION: 'Review',
+      TENCENT_MODERATION_FAILURE_POLICY: 'fail_closed',
+    });
+    expect(envResolved.enabled).toBe(true);
+    expect(envResolved.tencent.enabled).toBe(true);
+    expect(envResolved.tencent.configured).toBe(true);
+    expect(envResolved.tencent.secretId).toBe('env-id');
+    expect(envResolved.tencent.blockSuggestion).toBe('Review');
+    expect(envResolved.tencent.failurePolicy).toBe('fail_closed');
+
+    // Explicit DB enabled: false still overrides env auto-enable
+    const dbDisabled = resolveContentModerationConfig(
+      { contentModeration: { enabled: false } },
+      {
+        TENCENT_MODERATION_ENABLED: 'true',
+        TENCENT_MODERATION_SECRET_ID: 'env-id',
+        TENCENT_MODERATION_SECRET_KEY: 'env-key',
+      }
+    );
+    expect(dbDisabled.enabled).toBe(false);
+
+    // Admin view must not echo env credentials into editable form inputs
+    const adminView = buildAdminModerationConfig(null, {
+      TENCENT_MODERATION_ENABLED: 'true',
+      TENCENT_MODERATION_SECRET_ID: 'env-id',
+      TENCENT_MODERATION_SECRET_KEY: 'env-key',
+    });
+    expect(adminView.tencent.configured).toBe(true);
+    expect(adminView.tencent.envConfigured).toBe(true);
+    expect(adminView.tencent.secretId).toBe('');
+    expect(adminView.tencent.secretKey).toBe('');
+
+    // Submitting a masked placeholder when DB has no stored secret clears it instead of persisting '********'
+    const resolvedNoPrior = resolveMaskedContentModerationSecrets(
+      { tencent: { enabled: true, secretKey: MASKED_SECRET } },
+      {}
+    );
+    expect(resolvedNoPrior?.tencent?.secretKey).toBe('');
+
+    expect(
+      extractMarkdownImageUrls([
+        'hello ![a](https://cdn.example.com/1.png) and ![b](https://cdn.example.com/1.png "t") ![c](http://cdn.example.com/2.jpg)',
+      ])
+    ).toEqual(['https://cdn.example.com/1.png', 'http://cdn.example.com/2.jpg']);
+
+    expect(() =>
+      parseSecuritySettingsUpdate({
+        contentModeration: {
+          enabled: true,
+          blockWords: [],
+          checkPublicNotes: true,
+          checkProfile: true,
+          checkReactions: true,
+          tencent: {
+            enabled: true,
+            tmsEndpoint: 'http://insecure.endpoint',
+          },
+        },
+      })
+    ).toThrow('security_settings_invalid');
   });
 });

@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import moment from 'moment';
 import type { User } from '../../drizzle/schema';
 import { authenticateJWT, optionalJWT } from '../../middleware/jwtAuth';
-import { assertContentAllowed } from '../../moderation/service';
+import { assertProfileContentAllowed } from '../../moderation/service';
 import type { HonoContext, HonoVariables } from '../../types/hono';
 import {
   blockUser,
@@ -48,9 +48,14 @@ usersRouter.put('/me/profile', authenticateJWT, async (c: HonoContext) => {
     UsernameUpdateZod.parse({ username: body.username });
   }
 
-  await assertContentAllowed({
-    scene: 'profile',
-    texts: [body.nickname, body.description, body.username],
+  await assertProfileContentAllowed({
+    nickname: body.nickname,
+    description: body.description,
+    username: body.username,
+    avatar: body.avatar,
+    cover: body.cover,
+    avatarAttachmentId: body.avatarAttachmentId,
+    coverAttachmentId: body.coverAttachmentId,
     user,
     ip: getClientIp(c),
   });

@@ -12,9 +12,10 @@ import {
 } from '../../attachments/uploadMedia';
 import { getAttachmentUploadPolicy } from '../../attachments/uploadPolicy';
 import { requireStorageConfig } from '../../middleware/configCheck';
+import { assertPublicNotePendingAttachmentsAllowed } from '../../moderation/service';
 import { isOpenKeyOk } from '../../openKey/middleware';
 import type { HonoContext, HonoVariables } from '../../types/hono';
-import { createResponse } from '../../utils/main';
+import { createResponse, getClientIp } from '../../utils/main';
 import { AttachmentPresignZod } from '../../utils/zod';
 
 const openKeyAttachmentRouter = new Hono<{ Variables: HonoVariables }>();
@@ -108,6 +109,15 @@ openKeyAttachmentRouter.post(
       !uploadPolicy.canUploadVideo
     ) {
       return c.json(createResponse(null, 'capability_required:attachment.video.upload'), 403);
+    }
+
+    if (noteId && Array.isArray(attachments) && attachments.length > 0) {
+      await assertPublicNotePendingAttachmentsAllowed({
+        noteId,
+        pendingAttachments: attachments,
+        user: { id: openKey.userid },
+        ip: getClientIp(c),
+      });
     }
 
     const input = {

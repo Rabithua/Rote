@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { assertContentAllowed } from '../../../moderation/service';
+import { assertProfileContentAllowed } from '../../../moderation/service';
 import { getOpenKeyCapabilities } from '../../../openKey/capabilities';
 import type { HonoContext, HonoVariables } from '../../../types/hono';
 import {
@@ -77,9 +77,14 @@ router.get('/profile', requireOpenKeyPerm('EDITPROFILE'), async (c: HonoContext)
 router.put('/profile', requireOpenKeyPerm('EDITPROFILE'), async (c: HonoContext) => {
   const openKey = requireOpenKey(c);
   const input = ProfileUpdateZod.parse(await c.req.json());
-  await assertContentAllowed({
-    scene: 'profile',
-    texts: [input.nickname, input.description, input.username],
+  await assertProfileContentAllowed({
+    nickname: input.nickname,
+    description: input.description,
+    username: input.username,
+    avatar: input.avatar,
+    cover: input.cover,
+    avatarAttachmentId: input.avatarAttachmentId,
+    coverAttachmentId: input.coverAttachmentId,
     user: { id: openKey.userid },
     ip: getClientIp(c),
   });

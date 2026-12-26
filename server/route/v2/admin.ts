@@ -1,11 +1,12 @@
+import { isCnComplianceEnabled } from '../../compliance/config';
 import { saveAiSettings, getStoredAiConfig } from '../../embeddings/configStore';
 import { EmbeddingError } from '../../embeddings/errors';
 import {
+  buildAdminModerationConfig,
   BUILTIN_LEXICON_VERSION,
   getActiveModerationWordCount,
   getBuiltinLexiconCatalog,
   listModerationLogs,
-  resolveContentModerationConfig,
   testContentModeration,
 } from '../../moderation/service';
 import { isBuiltinLexiconCategory } from '../../moderation/lexicon';
@@ -25,9 +26,12 @@ import { InvalidCustomMetaTags } from '../../settings/customMetaTags';
 import { applySiteHeadSettings, SiteHeadSettingsError } from '../../settings/siteHeadSettings';
 import { isSecurityKeyRotationScope } from '../../settings/securityKeys';
 import {
+  contentModerationCredentialChanges,
+  maskContentModerationSecretsForAdmin,
   maskStorageSecretForAdmin,
   oauthProviderCredentialChanges,
   phoneVerificationCredentialChanges,
+  resolveMaskedContentModerationSecrets,
   resolveMaskedOAuthProviderSecrets,
   resolveMaskedPhoneVerificationSecrets,
   maskNotificationSecretsForAdmin,
@@ -166,7 +170,15 @@ adminRouter.get('/settings', authenticateJWT, requireSuperAdmin, async (c: HonoC
       // 获取所有配置
       const allConfigs = await getAllConfigs();
       allConfigs.ai = await getStoredAiConfig();
-      return c.json(createResponse(sanitizeSettingsForAdmin(allConfigs)), 200);
+      return c.json(
+        createResponse({
+          ...sanitizeSettingsForAdmin(allConfigs),
+          features: {
+            cnComplianceEnabled: isCnComplianceEnabled(),
+          },
+        }),
+        200
+      );
     }
   } catch (error: any) {
     console.error('Failed to get settings:', error);
@@ -202,7 +214,8 @@ adminRouter.put('/settings', authenticateJWT, requireSuperAdmin, async (c: HonoC
       const existingSecurity = await getConfig('security');
       if (
         (oauthProviderCredentialChanges(patch.oauth, existingSecurity) ||
-          phoneVerificationCredentialChanges(patch.phoneVerification, existingSecurity)) &&
+          phoneVerificationCredentialChanges(patch.phoneVerification, existingSecurity) ||
+          contentModerationCredentialChanges(patch.contentModeration, existingSecurity)) &&
         user?.role !== 'super_admin'
       ) {
         return c.json(
@@ -220,6 +233,12 @@ adminRouter.put('/settings', authenticateJWT, requireSuperAdmin, async (c: HonoC
           patch.phoneVerification,
           existingSecurity
         ) ?? patch.phoneVerification) as SecuritySettingsUpdate['phoneVerification'];
+      }
+      if (patch.contentModeration !== undefined) {
+        resolvedPatch.contentModeration = (resolveMaskedContentModerationSecrets(
+          patch.contentModeration,
+          existingSecurity
+        ) ?? patch.contentModeration) as SecuritySettingsUpdate['contentModeration'];
       }
       const saved = await updateConfig<SecurityConfig>(
         'security',
@@ -563,6 +582,9 @@ adminRouter.post(
 
 // 获取内容审核拦截审计日志（管理员）
 adminRouter.get('/moderation/logs', authenticateJWT, requireSuperAdmin, async (c: HonoContext) => {
+  if (!isCnComplianceEnabled()) {
+    return c.json(createResponse(null, 'Not found'), 404);
+  }
   try {
     const limit = Number(c.req.query('limit') || 50);
     const offset = Number(c.req.query('offset') || 0);
@@ -570,11 +592,11 @@ adminRouter.get('/moderation/logs', authenticateJWT, requireSuperAdmin, async (c
       listModerationLogs(Number.isFinite(limit) ? limit : 50, Number.isFinite(offset) ? offset : 0),
       getConfig<SecurityConfig>('security'),
     ]);
-    const config = resolveContentModerationConfig(securityConfig);
+    const config = buildAdminModerationConfig(securityConfig);
     return c.json(
       createResponse({
         ...logs,
-        config,
+        config: maskContentModerationSecretsForAdmin(config),
         lexicon: {
           version: BUILTIN_LEXICON_VERSION,
           categories: getBuiltinLexiconCatalog(),
@@ -592,11 +614,20 @@ adminRouter.get('/moderation/logs', authenticateJWT, requireSuperAdmin, async (c
   }
 });
 
-// 管理员实时测试敏感词过滤
+// 管理员实时测试内容安全（支持文本与图片 URL）
 adminRouter.post('/moderation/test', authenticateJWT, requireSuperAdmin, async (c: HonoContext) => {
+  if (!isCnComplianceEnabled()) {
+    return c.json(createResponse(null, 'Not found'), 404);
+  }
   try {
     const body = await c.req.json().catch(() => ({}));
     const text = typeof body.text === 'string' ? body.text : '';
+    const imageUrl = typeof body.imageUrl === 'string' ? body.imageUrl : '';
+    const mode =
+      typeof body.mode === 'string' &&
+      ['public_note', 'profile', 'reaction', 'image'].includes(body.mode)
+        ? (body.mode as 'public_note' | 'profile' | 'reaction' | 'image')
+        : 'public_note';
     const blockWords = Array.isArray(body.blockWords)
       ? body.blockWords.filter((item: unknown): item is string => typeof item === 'string')
       : undefined;
@@ -606,10 +637,23 @@ adminRouter.post('/moderation/test', authenticateJWT, requireSuperAdmin, async (
     const allowWords = Array.isArray(body.allowWords)
       ? body.allowWords.filter((item: unknown): item is string => typeof item === 'string')
       : undefined;
+    const existingSecurity = await getConfig<SecurityConfig>('security');
+    const resolvedTencent =
+      body.tencent && typeof body.tencent === 'object'
+        ? (
+            resolveMaskedContentModerationSecrets(
+              { tencent: body.tencent },
+              existingSecurity as Record<string, any> | undefined
+            ) as { tencent?: Record<string, any> } | undefined
+          )?.tencent
+        : undefined;
     const result = await testContentModeration(text, {
+      mode,
+      imageUrl,
       blockWords,
       builtinCategories,
       allowWords,
+      tencent: resolvedTencent,
     });
     return c.json(createResponse(result), 200);
   } catch (error: any) {
