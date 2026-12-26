@@ -1,7 +1,8 @@
 import { Badge } from '@/components/ui/badge';
 import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ChevronDown, ShieldCheck, Smartphone } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ShieldCheck, Smartphone } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import AdminSettingsPanel from '../settings/AdminSettingsPanel';
 import type { PhoneVerificationSettings, SystemConfig } from '../types';
@@ -21,66 +22,7 @@ interface ComplianceConfigTabProps {
   onModerationDirtyChange: (dirty: boolean) => void;
 }
 
-interface CollapsibleComplianceSectionProps {
-  icon: ReactNode;
-  title: string;
-  description: string;
-  statusLabel: string;
-  statusActive: boolean;
-  isDirty: boolean;
-  unsavedLabel: string;
-  open: boolean;
-  onToggle: () => void;
-  children: ReactNode;
-}
-
-function CollapsibleComplianceSection({
-  icon,
-  title,
-  description,
-  statusLabel,
-  statusActive,
-  isDirty,
-  unsavedLabel,
-  open,
-  onToggle,
-  children,
-}: CollapsibleComplianceSectionProps) {
-  return (
-    <section className="rounded-lg border">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={onToggle}
-        className="hover:bg-muted/40 flex w-full items-center justify-between gap-4 px-4 py-3.5 text-left transition-colors"
-      >
-        <div className="flex min-w-0 items-start gap-3">
-          <div className="text-muted-foreground mt-0.5 shrink-0">{icon}</div>
-          <div className="min-w-0 space-y-0.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-medium">{title}</span>
-              <Badge variant={statusActive ? 'default' : 'secondary'} className="text-[11px]">
-                {statusLabel}
-              </Badge>
-              {isDirty && (
-                <Badge variant="outline" className="text-[11px]">
-                  {unsavedLabel}
-                </Badge>
-              )}
-            </div>
-            <p className="text-muted-foreground text-xs">{description}</p>
-          </div>
-        </div>
-        <ChevronDown
-          className={`text-muted-foreground size-4 shrink-0 transition-transform ${
-            open ? 'rotate-180' : ''
-          }`}
-        />
-      </button>
-      {children}
-    </section>
-  );
-}
+type ComplianceSubTab = 'moderation' | 'phone';
 
 export default function ComplianceConfigTab({
   securityConfig,
@@ -95,9 +37,7 @@ export default function ComplianceConfigTab({
   onModerationDirtyChange,
 }: ComplianceConfigTabProps) {
   const { t } = useTranslation('translation', { keyPrefix: 'pages.admin' });
-  const [moderationOpen, setModerationOpen] = useState(false);
-  const [moderationMounted, setModerationMounted] = useState(false);
-  const [phoneOpen, setPhoneOpen] = useState(false);
+  const [activeSubTab, setActiveSubTab] = useState<ComplianceSubTab>('moderation');
 
   const moderationEnabled = securityConfig?.contentModeration?.enabled === true;
   const phoneEnabled = securityConfig?.phoneVerification?.enabled === true;
@@ -109,14 +49,6 @@ export default function ComplianceConfigTab({
       : t('compliance.phoneEnabledCnOnly')
     : t('compliance.statusDisabled');
 
-  const toggleModeration = () => {
-    setModerationOpen((prev) => {
-      const next = !prev;
-      if (next) setModerationMounted(true);
-      return next;
-    });
-  };
-
   return (
     <AdminSettingsPanel
       header={
@@ -126,62 +58,72 @@ export default function ComplianceConfigTab({
         </CardHeader>
       }
     >
-      <CardContent className="space-y-4">
-        <CollapsibleComplianceSection
-          icon={<ShieldCheck className="size-4" />}
-          title={t('moderation.title')}
-          description={t('moderation.description')}
-          statusLabel={
-            moderationEnabled ? t('compliance.statusEnabled') : t('compliance.statusDisabled')
-          }
-          statusActive={moderationEnabled}
-          isDirty={moderationDirty}
-          unsavedLabel={t('compliance.unsavedBadge')}
-          open={moderationOpen}
-          onToggle={toggleModeration}
+      <CardContent className="space-y-5">
+        <Tabs
+          value={activeSubTab}
+          onValueChange={(value) => setActiveSubTab(value as ComplianceSubTab)}
         >
-          {moderationMounted && (
-            <div className={moderationOpen ? 'border-t p-4' : 'hidden'}>
-              <ModerationTab
-                key={moderationDiscardKey}
-                embedded
-                fetchLogs={moderationMounted}
-                securityConfig={securityConfig}
-                isSaving={isSaving}
-                setIsSaving={setIsSaving}
-                onMutate={onMutate}
-                onDirtyChange={onModerationDirtyChange}
-              />
-            </div>
-          )}
-        </CollapsibleComplianceSection>
+          <TabsList className="h-auto w-full flex-wrap justify-start gap-1 p-1 sm:w-fit">
+            <TabsTrigger value="moderation" className="gap-2 px-3 py-1.5">
+              <ShieldCheck className="size-4" />
+              <span>{t('moderation.title')}</span>
+              <Badge
+                variant={moderationEnabled ? 'default' : 'secondary'}
+                className="px-1.5 py-0 text-[11px]"
+              >
+                {moderationEnabled ? t('compliance.statusEnabled') : t('compliance.statusDisabled')}
+              </Badge>
+              {moderationDirty && (
+                <Badge variant="outline" className="px-1.5 py-0 text-[11px]">
+                  {t('compliance.unsavedBadge')}
+                </Badge>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="phone" className="gap-2 px-3 py-1.5">
+              <Smartphone className="size-4" />
+              <span>{t('phoneVerification.title')}</span>
+              <Badge
+                variant={phoneEnabled ? 'default' : 'secondary'}
+                className="px-1.5 py-0 text-[11px]"
+              >
+                {phoneStatusLabel}
+              </Badge>
+              {hasUnsavedPhoneChanges && (
+                <Badge variant="outline" className="px-1.5 py-0 text-[11px]">
+                  {t('compliance.unsavedBadge')}
+                </Badge>
+              )}
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
 
-        <CollapsibleComplianceSection
-          icon={<Smartphone className="size-4" />}
-          title={t('phoneVerification.title')}
-          description={t('phoneVerification.description')}
-          statusLabel={phoneStatusLabel}
-          statusActive={phoneEnabled}
-          isDirty={hasUnsavedPhoneChanges}
-          unsavedLabel={t('compliance.unsavedBadge')}
-          open={phoneOpen}
-          onToggle={() => setPhoneOpen((prev) => !prev)}
-        >
-          {phoneOpen && (
-            <div className="border-t p-4">
-              <PhoneVerificationTab
-                embedded
-                securityConfig={securityConfig}
-                setSecurityConfig={setSecurityConfig}
-                isSaving={isSaving}
-                setIsSaving={setIsSaving}
-                onMutate={onMutate}
-                onSaved={onPhoneSaved}
-                hasUnsavedChanges={hasUnsavedPhoneChanges}
-              />
-            </div>
-          )}
-        </CollapsibleComplianceSection>
+        <div className={activeSubTab === 'moderation' ? 'space-y-4' : 'hidden'}>
+          <p className="text-muted-foreground text-sm">{t('moderation.description')}</p>
+          <ModerationTab
+            key={moderationDiscardKey}
+            embedded
+            fetchLogs
+            securityConfig={securityConfig}
+            isSaving={isSaving}
+            setIsSaving={setIsSaving}
+            onMutate={onMutate}
+            onDirtyChange={onModerationDirtyChange}
+          />
+        </div>
+
+        <div className={activeSubTab === 'phone' ? 'space-y-4' : 'hidden'}>
+          <p className="text-muted-foreground text-sm">{t('phoneVerification.description')}</p>
+          <PhoneVerificationTab
+            embedded
+            securityConfig={securityConfig}
+            setSecurityConfig={setSecurityConfig}
+            isSaving={isSaving}
+            setIsSaving={setIsSaving}
+            onMutate={onMutate}
+            onSaved={onPhoneSaved}
+            hasUnsavedChanges={hasUnsavedPhoneChanges}
+          />
+        </div>
       </CardContent>
     </AdminSettingsPanel>
   );

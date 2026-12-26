@@ -1618,7 +1618,7 @@
       },
       "compliance": {
         "title": "安全・コンプライアンス",
-        "description": "中国本土向けコンプライアンス機能（環境変数 CN_COMPLIANCE_ENABLED で有効化）。管理画面を簡潔に保つため既定で折りたたまれています。",
+        "description": "中国本土向けコンプライアンス機能（環境変数 CN_COMPLIANCE_ENABLED で有効化）。コンテンツ安全審査と電話番号認証を管理します。",
         "statusEnabled": "有効",
         "statusDisabled": "無効",
         "phoneEnabledCnOnly": "有効 · 中国本土のみ",

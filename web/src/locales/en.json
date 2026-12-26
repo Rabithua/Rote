@@ -1618,7 +1618,7 @@
       },
       "compliance": {
         "title": "Safety & Compliance",
-        "description": "Mainland China compliance modules (enabled via CN_COMPLIANCE_ENABLED), collapsed by default to keep administration focused.",
+        "description": "Mainland China compliance modules (enabled via CN_COMPLIANCE_ENABLED), including content moderation and phone verification.",
         "statusEnabled": "Enabled",
         "statusDisabled": "Disabled",
         "phoneEnabledCnOnly": "Enabled · Mainland China",

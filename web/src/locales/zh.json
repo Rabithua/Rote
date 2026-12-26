@@ -1618,7 +1618,7 @@
       },
       "compliance": {
         "title": "安全与合规",
-        "description": "中国大陆合规相关能力（通过环境变量 CN_COMPLIANCE_ENABLED 开启），默认折叠以保持后台简洁。",
+        "description": "中国大陆合规相关能力（通过环境变量 CN_COMPLIANCE_ENABLED 开启），包含内容安全审核与手机号验证。",
         "statusEnabled": "已启用",
         "statusDisabled": "已关闭",
         "phoneEnabledCnOnly": "已启用 · 仅中国大陆",
