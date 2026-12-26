@@ -147,7 +147,7 @@ export default function StorageConfigTab({
         </div>
       }
     >
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-4 py-6">
         <S3ConfigForm
           config={storageConfig}
           onChange={(newConfig) => setStorageConfig(newConfig)}

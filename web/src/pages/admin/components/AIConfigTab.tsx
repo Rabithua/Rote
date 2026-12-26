@@ -1,7 +1,7 @@
 import AdminSettingsPanel from '../settings/AdminSettingsPanel';
 import { formatEmbeddingError } from './embeddingErrors';
 import AIConfigSaveButton from './AIConfigSaveButton';
-import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { get, put } from '@/utils/api';
@@ -60,9 +60,9 @@ function StatusPill({ active, text }: { active: boolean; text: string }) {
 
 function MetricBlock({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="bg-muted/20 rounded-md border px-3 py-2">
+    <div className="px-6 py-4">
       <p className="text-muted-foreground text-xs">{label}</p>
-      <p className="mt-1 truncate text-sm font-medium">{value}</p>
+      <p className="mt-1 truncate text-sm font-semibold tabular-nums">{value}</p>
     </div>
   );
 }
@@ -218,9 +218,10 @@ function AIConfigEditor({
   const renderSwitchRow = (
     key: 'enabled' | 'vectorEnabled' | 'autoIndexEnabled' | 'publicExploreVectorEnabled',
     label: string,
-    description: string
+    description: string,
+    className = ''
   ) => (
-    <div className="flex min-h-16 items-center justify-between gap-4 rounded-md border px-4 py-3">
+    <div className={`flex min-h-14 items-center justify-between gap-4 px-6 py-3.5 ${className}`}>
       <div className="min-w-0 space-y-1">
         <Label>{label}</Label>
         <p className="text-muted-foreground text-xs">{description}</p>
@@ -271,8 +272,8 @@ function AIConfigEditor({
         />
       }
     >
-      <CardContent className="space-y-6">
-        <section className="grid gap-3 md:grid-cols-4">
+      <div className="divide-y">
+        <section className="grid grid-cols-2 divide-y md:grid-cols-4 md:divide-x md:divide-y-0">
           <MetricBlock label={t('ai.providerSummary')} value={config.chat?.providerId || '-'} />
           <MetricBlock
             label={t('ai.embeddingSummary')}
@@ -282,18 +283,29 @@ function AIConfigEditor({
           <MetricBlock label={t('ai.failedJobs')} value={jobStats?.failed || 0} />
         </section>
 
-        <section className="space-y-3">
-          <div className="flex items-center gap-2">
+        <section>
+          <div className="flex items-center gap-2 border-b px-6 py-3">
             <Activity className="size-4" />
             <h3 className="font-medium">{t('ai.basicSwitches')}</h3>
           </div>
-          <div className="grid gap-3 md:grid-cols-2">
-            {renderSwitchRow('enabled', t('ai.enabled'), t('ai.enabledDesc'))}
-            {renderSwitchRow('vectorEnabled', t('ai.vectorEnabled'), t('ai.vectorEnabledDesc'))}
+          <div className="divide-y md:grid md:grid-cols-2 md:divide-y-0">
+            {renderSwitchRow(
+              'enabled',
+              t('ai.enabled'),
+              t('ai.enabledDesc'),
+              'md:border-r md:border-b'
+            )}
+            {renderSwitchRow(
+              'vectorEnabled',
+              t('ai.vectorEnabled'),
+              t('ai.vectorEnabledDesc'),
+              'md:border-b'
+            )}
             {renderSwitchRow(
               'autoIndexEnabled',
               t('ai.autoIndexEnabled'),
-              t('ai.autoIndexEnabledDesc')
+              t('ai.autoIndexEnabledDesc'),
+              'md:border-r'
             )}
             {renderSwitchRow(
               'publicExploreVectorEnabled',
@@ -303,25 +315,31 @@ function AIConfigEditor({
           </div>
         </section>
 
-        <section className="space-y-3">
-          <h3 className="font-medium">{t('ai.modelProviders')}</h3>
-          <div className="grid gap-4 xl:grid-cols-2">
-            <AIConfigProviderForm
-              target="chat"
-              config={config}
-              providers={providers}
-              busyAction={busyAction}
-              updateProvider={updateProvider}
-              applyPreset={applyPreset}
-            />
-            <AIConfigProviderForm
-              target="embedding"
-              config={config}
-              providers={providers}
-              busyAction={busyAction}
-              updateProvider={updateProvider}
-              applyPreset={applyPreset}
-            />
+        <section>
+          <div className="border-b px-6 py-3">
+            <h3 className="font-medium">{t('ai.modelProviders')}</h3>
+          </div>
+          <div className="grid divide-y xl:grid-cols-2 xl:divide-x xl:divide-y-0">
+            <div className="px-6 py-5">
+              <AIConfigProviderForm
+                target="chat"
+                config={config}
+                providers={providers}
+                busyAction={busyAction}
+                updateProvider={updateProvider}
+                applyPreset={applyPreset}
+              />
+            </div>
+            <div className="px-6 py-5">
+              <AIConfigProviderForm
+                target="embedding"
+                config={config}
+                providers={providers}
+                busyAction={busyAction}
+                updateProvider={updateProvider}
+                applyPreset={applyPreset}
+              />
+            </div>
           </div>
         </section>
 
@@ -337,7 +355,7 @@ function AIConfigEditor({
           updateConfig={updateConfig}
           runAction={runAction}
         />
-      </CardContent>
+      </div>
     </AdminSettingsPanel>
   );
 }

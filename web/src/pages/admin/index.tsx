@@ -221,11 +221,7 @@ export default function AdminDashboard() {
 
         <fieldset disabled={isSaving} className="flex min-h-0 min-w-0 flex-1 flex-col">
           {/* 数据看板 */}
-          {visibleTab === 'dashboard' && (
-            <div id="admin-settings-scroll" className="min-h-0 flex-1 overflow-y-auto">
-              <DashboardTab />
-            </div>
-          )}
+          {visibleTab === 'dashboard' && <DashboardTab />}
 
           {/* 站点配置 */}
           {visibleTab === 'site' && (
@@ -344,26 +340,20 @@ export default function AdminDashboard() {
 
           {/* Hook 配置 */}
           {visibleTab === 'hooks' && (
-            <div id="admin-settings-scroll" className="min-h-0 flex-1 overflow-y-auto">
-              <HooksConfigTab
-                notificationConfig={configs?.notification}
-                setNotificationConfig={(notification) => {
-                  void mutate((current) => ({ ...current, notification }), { revalidate: false });
-                }}
-                isSaving={isSaving}
-                setIsSaving={setIsSaving}
-                onMutate={mutate}
-                onDirtyChange={setHooksDirty}
-              />
-            </div>
+            <HooksConfigTab
+              notificationConfig={configs?.notification}
+              setNotificationConfig={(notification) => {
+                void mutate((current) => ({ ...current, notification }), { revalidate: false });
+              }}
+              isSaving={isSaving}
+              setIsSaving={setIsSaving}
+              onMutate={mutate}
+              onDirtyChange={setHooksDirty}
+            />
           )}
 
           {/* 用户管理 */}
-          {visibleTab === 'users' && (
-            <div id="admin-settings-scroll" className="min-h-0 flex-1 overflow-y-auto">
-              <UsersTab onSavingChange={setUserPermissionsSaving} />
-            </div>
-          )}
+          {visibleTab === 'users' && <UsersTab onSavingChange={setUserPermissionsSaving} />}
 
           {/* 权限管理 */}
           {visibleTab === 'permissions' && <PermissionsTab onSavingChange={setPermissionsSaving} />}

@@ -77,7 +77,7 @@ export default function AIConfigProviderForm({
   };
 
   return (
-    <section className="rounded-md border p-4">
+    <section>
       <div className="mb-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           {target === 'chat' ? <Brain className="size-4" /> : <Database className="size-4" />}
@@ -133,14 +133,14 @@ export default function AIConfigProviderForm({
           />
         </div>
         {showLlamaCppTip && (
-          <div className="bg-muted/20 rounded-md border p-3">
+          <div className="border-l-2 py-1 pl-3">
             <div className="flex items-center gap-2 text-sm font-medium">
               <Terminal className="size-4" />
               {t('ai.localGuide.title')}
             </div>
             <p className="text-muted-foreground mt-1 text-xs">{t('ai.localGuide.description')}</p>
             <div className="mt-3 flex min-w-0 items-center gap-2">
-              <code className="bg-background min-w-0 flex-1 overflow-x-auto rounded-md border px-3 py-2 text-xs">
+              <code className="bg-muted/40 min-w-0 flex-1 overflow-x-auto border px-3 py-2 text-xs">
                 {LOCAL_LLAMA_COMMAND}
               </code>
               <Button

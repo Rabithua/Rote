@@ -1,7 +1,6 @@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import Divider from '@/components/ui/divider';
+import { CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { post, put } from '@/utils/api';
@@ -10,6 +9,7 @@ import { Plus, Send, Settings2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
+import AdminSettingsPanel from '../settings/AdminSettingsPanel';
 import type { AdminHookChannel, SystemConfig } from '../types';
 import HookChannelDialog from './HookChannelDialog';
 import { EVENT_TRANSLATION_KEYS, normalizeChannel, normalizeChannels } from './hookChannelConfig';
@@ -146,22 +146,24 @@ export default function HooksConfigTab({
   };
 
   return (
-    <Card className="rounded-none border-none shadow-none">
-      <CardHeader className="pb-0">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1">
-            <CardTitle>{t('hooks.title')}</CardTitle>
-            <CardDescription>{t('hooks.description')}</CardDescription>
+    <AdminSettingsPanel
+      header={
+        <CardHeader className="pb-0">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-1">
+              <CardTitle>{t('hooks.title')}</CardTitle>
+              <CardDescription>{t('hooks.description')}</CardDescription>
+            </div>
+            <Button type="button" onClick={openCreateDialog} disabled={isSaving} className="gap-2">
+              <Plus className="size-4" />
+              {t('hooks.add')}
+            </Button>
           </div>
-          <Button type="button" onClick={openCreateDialog} disabled={isSaving} className="gap-2">
-            <Plus className="size-4" />
-            {t('hooks.add')}
-          </Button>
-        </div>
-      </CardHeader>
-      <Divider />
-      <CardContent className="space-y-6">
-        <div className="flex items-center justify-between gap-4 rounded-md border p-4">
+        </CardHeader>
+      }
+    >
+      <div className="divide-y">
+        <div className="flex items-center justify-between gap-4 px-6 py-4">
           <div className="space-y-0.5">
             <Label>{t('hooks.enabled')}</Label>
             <p className="text-muted-foreground text-sm">{t('hooks.enabledDesc')}</p>
@@ -174,85 +176,83 @@ export default function HooksConfigTab({
           />
         </div>
 
-        <div className="space-y-3">
-          {hooks.channels.length === 0 && (
-            <div className="text-muted-foreground rounded-md border border-dashed p-6 text-sm">
-              {t('hooks.empty')}
-            </div>
-          )}
+        {hooks.channels.length === 0 && (
+          <div className="text-muted-foreground px-6 py-8 text-center text-sm">
+            {t('hooks.empty')}
+          </div>
+        )}
 
-          {hooks.channels.map((channel) => {
-            const normalizedChannel = normalizeChannel(channel);
-            return (
-              <div key={channel.id} className="space-y-4 rounded-md border p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="flex min-w-0 flex-1 items-start gap-3">
-                    <div className="min-w-0 space-y-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="truncate font-medium">{channel.name}</span>
-                        <Badge variant="outline">{t(`hooks.channelTypes.${channel.type}`)}</Badge>
-                        <Badge variant={channel.enabled ? 'default' : 'secondary'}>
-                          {channel.enabled ? t('hooks.enabledStatus') : t('hooks.disabledStatus')}
-                        </Badge>
-                      </div>
-                      <p className="text-muted-foreground text-sm break-all">
-                        {getChannelDetail(channel)}
-                      </p>
+        {hooks.channels.map((channel) => {
+          const normalizedChannel = normalizeChannel(channel);
+          return (
+            <div key={channel.id} className="space-y-3 px-6 py-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex min-w-0 flex-1 items-start gap-3">
+                  <div className="min-w-0 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="truncate font-medium">{channel.name}</span>
+                      <Badge variant="outline">{t(`hooks.channelTypes.${channel.type}`)}</Badge>
+                      <Badge variant={channel.enabled ? 'default' : 'secondary'}>
+                        {channel.enabled ? t('hooks.enabledStatus') : t('hooks.disabledStatus')}
+                      </Badge>
                     </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => openEditDialog(channel.id)}
-                      disabled={isSaving}
-                      className="gap-2"
-                    >
-                      <Settings2 className="size-4" />
-                      {t('hooks.configure')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleTest(channel)}
-                      disabled={isSaving || testingId === channel.id}
-                      className="gap-2"
-                    >
-                      <Send className="size-4" />
-                      {testingId === channel.id ? t('hooks.testing') : t('hooks.test')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => removeChannel(channel.id)}
-                      disabled={isSaving}
-                      className="text-destructive hover:text-destructive gap-2"
-                    >
-                      <Trash2 className="size-4" />
-                      {t('hooks.remove')}
-                    </Button>
+                    <p className="text-muted-foreground text-sm break-all">
+                      {getChannelDetail(channel)}
+                    </p>
                   </div>
                 </div>
-
-                <div className="flex flex-wrap gap-2 border-t pt-4">
-                  {normalizedChannel.events.length > 0 ? (
-                    normalizedChannel.events.map((eventName) => (
-                      <Badge key={eventName} variant="secondary">
-                        {t(`hooks.eventsMap.${EVENT_TRANSLATION_KEYS[eventName]}`)}
-                      </Badge>
-                    ))
-                  ) : (
-                    <span className="text-muted-foreground text-sm">{t('hooks.noEvents')}</span>
-                  )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => openEditDialog(channel.id)}
+                    disabled={isSaving}
+                    className="gap-2"
+                  >
+                    <Settings2 className="size-4" />
+                    {t('hooks.configure')}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleTest(channel)}
+                    disabled={isSaving || testingId === channel.id}
+                    className="gap-2"
+                  >
+                    <Send className="size-4" />
+                    {testingId === channel.id ? t('hooks.testing') : t('hooks.test')}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => removeChannel(channel.id)}
+                    disabled={isSaving}
+                    className="text-destructive hover:text-destructive gap-2"
+                  >
+                    <Trash2 className="size-4" />
+                    {t('hooks.remove')}
+                  </Button>
                 </div>
               </div>
-            );
-          })}
-        </div>
-      </CardContent>
+
+              <div className="flex flex-wrap gap-2 pt-1">
+                {normalizedChannel.events.length > 0 ? (
+                  normalizedChannel.events.map((eventName) => (
+                    <Badge key={eventName} variant="secondary">
+                      {t(`hooks.eventsMap.${EVENT_TRANSLATION_KEYS[eventName]}`)}
+                    </Badge>
+                  ))
+                ) : (
+                  <span className="text-muted-foreground text-sm">{t('hooks.noEvents')}</span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
 
       <HookChannelDialog
         channel={editingChannel}
@@ -263,6 +263,6 @@ export default function HooksConfigTab({
         onSubmit={handleDialogSubmit}
         onDirtyChange={onDirtyChange}
       />
-    </Card>
+    </AdminSettingsPanel>
   );
 }

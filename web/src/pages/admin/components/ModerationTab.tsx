@@ -199,54 +199,59 @@ export default function ModerationTab({
   );
 
   const bodyContent = (
-    <>
-      {embedded && summaryBadges}
-      {/* 1. 总开关、覆盖场景、腾讯云内容安全与本地词库 */}
-      <div className="space-y-5 rounded-lg border p-4">
-        <div className="flex items-center justify-between gap-4">
-          <div className="space-y-1">
-            <Label className="text-base">{t('enableTitle')}</Label>
-            <p className="text-muted-foreground text-sm">{t('enableDesc')}</p>
-          </div>
-          <Switch checked={enabled} onCheckedChange={setEnabled} />
-        </div>
+    <div className="divide-y">
+      {embedded && <div className="px-6 py-4">{summaryBadges}</div>}
 
-        <div className="grid gap-3 pt-1 sm:grid-cols-2">
-          <div className="flex items-center justify-between rounded-md border px-3 py-2">
-            <Label className="text-sm">{t('scenePublicNotes')}</Label>
-            <Switch
-              checked={checkPublicNotes}
-              onCheckedChange={setCheckPublicNotes}
-              disabled={!enabled}
-            />
-          </div>
-          <div className="flex items-center justify-between rounded-md border px-3 py-2">
-            <Label className="text-sm">{t('sceneProfile')}</Label>
-            <Switch checked={checkProfile} onCheckedChange={setCheckProfile} disabled={!enabled} />
-          </div>
-          <div className="flex items-center justify-between rounded-md border px-3 py-2">
-            <Label className="text-sm">{t('sceneReactions')}</Label>
-            <Switch
-              checked={checkReactions}
-              onCheckedChange={setCheckReactions}
-              disabled={!enabled}
-            />
-          </div>
-          <div className="flex items-center justify-between rounded-md border px-3 py-2">
-            <Label className="text-sm">{t('sceneImages')}</Label>
-            <Switch checked={checkImages} onCheckedChange={setCheckImages} disabled={!enabled} />
-          </div>
+      {/* 1. 总开关 */}
+      <div className="flex items-center justify-between gap-4 px-6 py-4">
+        <div className="space-y-1">
+          <Label className="text-base">{t('enableTitle')}</Label>
+          <p className="text-muted-foreground text-sm">{t('enableDesc')}</p>
         </div>
+        <Switch checked={enabled} onCheckedChange={setEnabled} />
+      </div>
 
+      {/* 2. 覆盖场景 2x2 细线平铺 */}
+      <div className="divide-y sm:grid sm:grid-cols-2 sm:divide-y-0">
+        <div className="flex items-center justify-between gap-3 px-6 py-3.5 sm:border-r sm:border-b">
+          <Label className="text-sm">{t('scenePublicNotes')}</Label>
+          <Switch
+            checked={checkPublicNotes}
+            onCheckedChange={setCheckPublicNotes}
+            disabled={!enabled}
+          />
+        </div>
+        <div className="flex items-center justify-between gap-3 px-6 py-3.5 sm:border-b">
+          <Label className="text-sm">{t('sceneProfile')}</Label>
+          <Switch checked={checkProfile} onCheckedChange={setCheckProfile} disabled={!enabled} />
+        </div>
+        <div className="flex items-center justify-between gap-3 px-6 py-3.5 sm:border-r">
+          <Label className="text-sm">{t('sceneReactions')}</Label>
+          <Switch
+            checked={checkReactions}
+            onCheckedChange={setCheckReactions}
+            disabled={!enabled}
+          />
+        </div>
+        <div className="flex items-center justify-between gap-3 px-6 py-3.5">
+          <Label className="text-sm">{t('sceneImages')}</Label>
+          <Switch checked={checkImages} onCheckedChange={setCheckImages} disabled={!enabled} />
+        </div>
+      </div>
+
+      {/* 3. 腾讯云内容安全 */}
+      <div className="px-6 py-5">
         <ModerationTencentSection
           disabled={!enabled}
           envConfigured={tencentEnvConfigured}
           value={tencent}
           onChange={updateTencentField}
         />
+      </div>
 
-        {/* 自定义补充黑名单 + 白名单 */}
-        <div className="grid gap-4 pt-1 sm:grid-cols-2">
+      {/* 4. 自定义补充黑名单 + 白名单 + 保存 */}
+      <div className="space-y-4 px-6 py-5">
+        <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <Label htmlFor="moderation-words">{t('customWordsLabel')}</Label>
@@ -290,24 +295,26 @@ export default function ModerationTab({
         </Button>
       </div>
 
-      {/* 2. 在线测试框 */}
-      <ModerationTestPanel
-        blockWords={parsedWords}
-        allowWords={parsedAllowWords}
-        tencent={tencent}
-      />
+      {/* 5. 在线测试框 */}
+      <div className="px-6 py-5">
+        <ModerationTestPanel
+          blockWords={parsedWords}
+          allowWords={parsedAllowWords}
+          tencent={tencent}
+        />
+      </div>
 
-      {/* 3. 拦截审计日志 */}
+      {/* 6. 拦截审计日志 */}
       <ModerationLogsTable
         items={moderationData?.items ?? []}
         loading={logsLoading}
         onRefresh={() => void mutateLogs()}
       />
-    </>
+    </div>
   );
 
   if (embedded) {
-    return <div className="space-y-6">{bodyContent}</div>;
+    return bodyContent;
   }
 
   return (

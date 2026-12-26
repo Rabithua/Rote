@@ -116,7 +116,7 @@ export default function SiteConfigTab({
         </Button>
       }
     >
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-4 py-6">
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div className="space-y-0.5">
@@ -294,12 +294,12 @@ export default function SiteConfigTab({
           </div>
         )}
 
-        <div className="rounded-lg border">
+        <div className="-mx-6 border-t px-6 pt-4">
           <button
             type="button"
             aria-expanded={icpExpanded}
             onClick={() => setIcpExpanded((open) => !open)}
-            className="hover:bg-muted/40 flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors"
+            className="hover:text-foreground flex w-full items-center justify-between gap-3 py-1 text-left transition-colors"
           >
             <div className="min-w-0 space-y-0.5">
               <div className="flex flex-wrap items-center gap-2">
@@ -320,7 +320,7 @@ export default function SiteConfigTab({
           </button>
 
           {icpExpanded && (
-            <div className="space-y-2 border-t px-4 py-4">
+            <div className="mt-3 space-y-2 border-t pt-4">
               <Label htmlFor="icpRecord">{t('site.icpRecord')}</Label>
               <Input
                 id="icpRecord"

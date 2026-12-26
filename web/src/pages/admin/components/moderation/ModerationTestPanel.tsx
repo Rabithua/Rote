@@ -77,7 +77,7 @@ export default function ModerationTestPanel({
   };
 
   return (
-    <div className="space-y-3 rounded-lg border p-4">
+    <div className="space-y-3">
       <div className="space-y-1">
         <Label className="text-base">{t('testTitle')}</Label>
         <p className="text-muted-foreground text-sm">{t('testDesc')}</p>
@@ -116,12 +116,12 @@ export default function ModerationTestPanel({
         </Button>
       </div>
       {testResult && (
-        <div className="space-y-2">
+        <div className="space-y-2 pt-1">
           <div
-            className={`flex items-center gap-2 rounded-md border px-3 py-2 text-sm ${
+            className={`flex items-center gap-2 border-l-2 py-1.5 pl-3 text-sm ${
               testResult.blocked
-                ? 'border-destructive/40 bg-destructive/5 text-destructive'
-                : 'border-emerald-500/40 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400'
+                ? 'border-destructive text-destructive'
+                : 'border-emerald-500 text-emerald-700 dark:text-emerald-400'
             }`}
           >
             {testResult.blocked ? (
@@ -155,12 +155,12 @@ export default function ModerationTestPanel({
             )}
           </div>
           {testResult.tencent?.error && (
-            <div className="rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+            <div className="border-l-2 border-amber-500 py-1 pl-3 text-xs text-amber-700 dark:text-amber-400">
               {t('tencent.testError', { error: testResult.tencent.error })}
             </div>
           )}
           {testResult.tencent?.checked && (
-            <div className="text-muted-foreground rounded-md border px-3 py-2 text-xs">
+            <div className="text-muted-foreground border-l-2 py-1 pl-3 text-xs">
               {t('tencent.testSummary', {
                 service: testResult.tencent.service ?? '-',
                 suggestion: testResult.tencent.suggestion ?? 'Pass',

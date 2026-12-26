@@ -1,6 +1,5 @@
 import { Button } from '@/components/ui/button';
-import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import Divider from '@/components/ui/divider';
+import { CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { put } from '@/utils/api';
@@ -86,44 +85,38 @@ export default function OAuthConfigTab({
         </Button>
       }
     >
-      <CardContent className="space-y-4">
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="space-y-0.5">
-              <Label>{t('oauth.enabled')}</Label>
-              <p className="text-muted-foreground text-sm">{t('oauth.enabledDesc')}</p>
-            </div>
-            <Switch
-              checked={oauthEnabled}
-              onCheckedChange={(checked) => {
-                setSecurityConfig({
-                  ...(securityConfig || {}),
-                  oauth: { ...oauth, enabled: checked },
-                });
-              }}
+      <div className="divide-y">
+        <div className="flex items-center justify-between px-6 py-4">
+          <div className="space-y-0.5">
+            <Label>{t('oauth.enabled')}</Label>
+            <p className="text-muted-foreground text-sm">{t('oauth.enabledDesc')}</p>
+          </div>
+          <Switch
+            checked={oauthEnabled}
+            onCheckedChange={(checked) => {
+              setSecurityConfig({
+                ...(securityConfig || {}),
+                oauth: { ...oauth, enabled: checked },
+              });
+            }}
+          />
+        </div>
+
+        {!oauthEnabled && (
+          <div className="text-muted-foreground px-6 py-3 text-sm">{t('oauth.disabledHint')}</div>
+        )}
+
+        {SUPPORTED_OAUTH_PROVIDERS.map((provider) => (
+          <div key={provider} className="space-y-4 px-6 py-5">
+            <OAuthProviderConfig
+              provider={provider}
+              config={oauth.providers?.[provider]}
+              securityConfig={{ ...securityConfig, oauth }}
+              setSecurityConfig={setSecurityConfig}
             />
           </div>
-
-          <div className="space-y-6 rounded-lg border p-4">
-            {!oauthEnabled && (
-              <div className="bg-muted text-muted-foreground rounded-md p-3 text-sm">
-                {t('oauth.disabledHint')}
-              </div>
-            )}
-            {SUPPORTED_OAUTH_PROVIDERS.map((provider, index) => (
-              <div key={provider} className="space-y-4">
-                <OAuthProviderConfig
-                  provider={provider}
-                  config={oauth.providers?.[provider]}
-                  securityConfig={{ ...securityConfig, oauth }}
-                  setSecurityConfig={setSecurityConfig}
-                />
-                {index < SUPPORTED_OAUTH_PROVIDERS.length - 1 && <Divider className="my-4" />}
-              </div>
-            ))}
-          </div>
-        </div>
-      </CardContent>
+        ))}
+      </div>
     </AdminSettingsPanel>
   );
 }
