@@ -5,20 +5,7 @@ import type {
   TencentContentModerationSettings,
 } from '../../types';
 
-export type BuiltinLexiconCategory =
-  | 'violence_weapons'
-  | 'politics'
-  | 'pornography'
-  | 'illegal_black';
-
 export type ModerationScene = 'public_note' | 'profile' | 'reaction' | 'image';
-
-export interface BuiltinLexiconCategoryInfo {
-  id: BuiltinLexiconCategory;
-  label: string;
-  description: string;
-  wordCount: number;
-}
 
 export interface ModerationLogItem {
   id: string;
@@ -37,11 +24,7 @@ export interface ModerationLogsPayload {
   total: number;
   todayCount: number;
   config: ContentModerationSettings;
-  lexicon?: {
-    version: string;
-    categories: BuiltinLexiconCategoryInfo[];
-    activeWordCount: number;
-  };
+  activeWordCount?: number;
 }
 
 export interface NormalizedTencentSnapshot {
@@ -60,7 +43,6 @@ export interface NormalizedTencentSnapshot {
 
 export interface ModerationSnapshot {
   enabled: boolean;
-  builtinCategories: BuiltinLexiconCategory[];
   blockWords: string[];
   allowWords: string[];
   checkPublicNotes: boolean;
@@ -97,8 +79,6 @@ export interface ModerationTestResult {
 }
 
 export const MASKED_SECRET = '********';
-
-export const DEFAULT_BUILTIN_CATEGORIES: BuiltinLexiconCategory[] = [];
 
 export const DEFAULT_TENCENT_CONFIG: NormalizedTencentSnapshot = {
   enabled: false,
@@ -163,9 +143,6 @@ export function normalizeSnapshot(
 ): ModerationSnapshot {
   return {
     enabled: source?.enabled ?? false,
-    builtinCategories: Array.isArray(source?.builtinCategories)
-      ? [...source.builtinCategories].sort()
-      : [...DEFAULT_BUILTIN_CATEGORIES].sort(),
     blockWords: parseWordLines((source?.blockWords ?? []).join('\n')),
     allowWords: parseWordLines((source?.allowWords ?? []).join('\n')),
     checkPublicNotes: source?.checkPublicNotes ?? true,
@@ -213,8 +190,6 @@ export function snapshotsEqual(a: ModerationSnapshot, b: ModerationSnapshot): bo
     a.checkReactions === b.checkReactions &&
     a.checkImages === b.checkImages &&
     tencentSnapshotsEqual(a.tencent, b.tencent) &&
-    a.builtinCategories.length === b.builtinCategories.length &&
-    a.builtinCategories.every((item, idx) => item === b.builtinCategories[idx]) &&
     a.blockWords.length === b.blockWords.length &&
     a.blockWords.every((item, idx) => item === b.blockWords[idx]) &&
     a.allowWords.length === b.allowWords.length &&

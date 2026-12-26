@@ -1636,26 +1636,8 @@
         "scenePublicNotes": "Public notes & linked articles",
         "sceneProfile": "Profiles & registration names",
         "sceneReactions": "Custom reactions",
-        "builtinTitle": "Built-in compliance lexicons ({{count}} active terms)",
-        "builtinVersion": "Lexicon v{{version}} · DFA engine",
         "wordCountUnit": "{{count}} terms",
         "categories": {
-          "violence_weapons": {
-            "label": "Violence & Weapons",
-            "description": "Terrorism, firearms, explosives, and high-risk violent terms"
-          },
-          "politics": {
-            "label": "Illegal & Political Compliance",
-            "description": "Prohibited political and regulatory compliance keywords"
-          },
-          "pornography": {
-            "label": "Adult & Explicit",
-            "description": "Pornography and sexually explicit prohibited terms"
-          },
-          "illegal_black": {
-            "label": "Gambling, Drugs & Fraud",
-            "description": "Online gambling, narcotics, telecom fraud, and illicit services"
-          },
           "custom": "Custom Blocklist"
         },
         "customWordsLabel": "Custom blocklist (one term per line)",

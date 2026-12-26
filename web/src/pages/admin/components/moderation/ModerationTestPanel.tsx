@@ -15,21 +15,18 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import {
   normalizeTencentSnapshot,
-  type BuiltinLexiconCategory,
   type ModerationScene,
   type ModerationTestResult,
   type NormalizedTencentSnapshot,
 } from './types';
 
 interface ModerationTestPanelProps {
-  builtinCategories: BuiltinLexiconCategory[];
   blockWords: string[];
   allowWords: string[];
   tencent: NormalizedTencentSnapshot;
 }
 
 export default function ModerationTestPanel({
-  builtinCategories,
   blockWords,
   allowWords,
   tencent,
@@ -51,7 +48,6 @@ export default function ModerationTestPanel({
         mode: testMode,
         text: testMode === 'image' ? '' : testInput,
         imageUrl: testMode === 'image' ? testInput.trim() : undefined,
-        builtinCategories,
         blockWords,
         allowWords,
         tencent: normalizeTencentSnapshot(tencent),

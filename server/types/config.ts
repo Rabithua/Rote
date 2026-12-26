@@ -54,12 +54,6 @@ export interface PasskeyConfig {
   origin?: string; // defaults to frontendUrl
 }
 
-export type BuiltinLexiconCategory =
-  | 'violence_weapons'
-  | 'politics'
-  | 'pornography'
-  | 'illegal_black';
-
 export type TencentBlockSuggestion = 'Block' | 'Review';
 export type ModerationFailurePolicy = 'fail_open' | 'fail_closed';
 
@@ -79,7 +73,6 @@ export interface TencentContentModerationConfig {
 
 export interface ContentModerationConfig {
   enabled: boolean;
-  builtinCategories?: BuiltinLexiconCategory[];
   blockWords: string[];
   allowWords?: string[];
   checkPublicNotes: boolean;

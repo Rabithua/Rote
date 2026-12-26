@@ -16,14 +16,12 @@ import ModerationLogsTable from './moderation/ModerationLogsTable';
 import ModerationTencentSection from './moderation/ModerationTencentSection';
 import ModerationTestPanel from './moderation/ModerationTestPanel';
 import {
-  DEFAULT_BUILTIN_CATEGORIES,
   DEFAULT_TENCENT_CONFIG,
   maskSavedModerationSnapshot,
   normalizeSnapshot,
   normalizeTencentSnapshot,
   parseWordLines,
   snapshotsEqual,
-  type BuiltinLexiconCategory,
   type ModerationLogsPayload,
   type ModerationSnapshot,
   type NormalizedTencentSnapshot,
@@ -66,9 +64,6 @@ export default function ModerationTab({
   const [checkImages, setCheckImages] = useState(true);
   const [tencent, setTencent] = useState<NormalizedTencentSnapshot>(DEFAULT_TENCENT_CONFIG);
 
-  const [builtinCategories, setBuiltinCategories] = useState<BuiltinLexiconCategory[]>(
-    DEFAULT_BUILTIN_CATEGORIES
-  );
   const [wordsText, setWordsText] = useState('');
   const [allowWordsText, setAllowWordsText] = useState('');
   const [baseline, setBaseline] = useState<ModerationSnapshot | null>(null);
@@ -79,7 +74,6 @@ export default function ModerationTab({
   const currentSnapshot = useMemo<ModerationSnapshot>(
     () => ({
       enabled,
-      builtinCategories: [...builtinCategories].sort(),
       blockWords: parsedWords,
       allowWords: parsedAllowWords,
       checkPublicNotes,
@@ -90,7 +84,6 @@ export default function ModerationTab({
     }),
     [
       enabled,
-      builtinCategories,
       parsedWords,
       parsedAllowWords,
       checkPublicNotes,
@@ -113,7 +106,6 @@ export default function ModerationTab({
     setCheckReactions(snapshot.checkReactions);
     setCheckImages(snapshot.checkImages);
     setTencent(snapshot.tencent);
-    setBuiltinCategories(snapshot.builtinCategories);
     setWordsText(snapshot.blockWords.join('\n'));
     setAllowWordsText(snapshot.allowWords.join('\n'));
     setBaseline(snapshot);
@@ -134,20 +126,10 @@ export default function ModerationTab({
 
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
-  const lexiconCategories = moderationData?.lexicon?.categories ?? [];
-
-  const activeBuiltinWordCount = useMemo(() => {
-    const selected = new Set(builtinCategories);
-    return lexiconCategories.reduce(
-      (sum, category) => (selected.has(category.id) ? sum + category.wordCount : sum),
-      0
-    );
-  }, [builtinCategories, lexiconCategories]);
-
   const totalActiveWordCount =
-    baseline && !isDirty && typeof moderationData?.lexicon?.activeWordCount === 'number'
-      ? moderationData.lexicon.activeWordCount
-      : activeBuiltinWordCount + parsedWords.length;
+    baseline && !isDirty && typeof moderationData?.activeWordCount === 'number'
+      ? moderationData.activeWordCount
+      : parsedWords.length;
 
   const updateTencentField = <K extends keyof NormalizedTencentSnapshot>(
     field: K,
@@ -156,21 +138,11 @@ export default function ModerationTab({
     setTencent((prev) => ({ ...prev, [field]: value }));
   };
 
-  const toggleBuiltinCategory = (categoryId: BuiltinLexiconCategory, checked: boolean) => {
-    setBuiltinCategories((prev) => {
-      if (checked) {
-        return prev.includes(categoryId) ? prev : [...prev, categoryId];
-      }
-      return prev.filter((id) => id !== categoryId);
-    });
-  };
-
   const handleSave = async () => {
     setIsSaving(true);
     try {
       const payload: ModerationSnapshot = {
         enabled,
-        builtinCategories: [...builtinCategories].sort(),
         blockWords: parsedWords,
         allowWords: parsedAllowWords,
         checkPublicNotes,
@@ -273,56 +245,6 @@ export default function ModerationTab({
           onChange={updateTencentField}
         />
 
-        {/* 内置合规分类词库 */}
-        {lexiconCategories.length > 0 && (
-          <div className="space-y-2.5 pt-1">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Label className="text-sm font-medium">
-                {t('builtinTitle', { count: activeBuiltinWordCount.toLocaleString() })}
-              </Label>
-              {moderationData?.lexicon?.version && (
-                <span className="text-muted-foreground text-xs">
-                  {t('builtinVersion', { version: moderationData.lexicon.version })}
-                </span>
-              )}
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {lexiconCategories.map((category) => {
-                const checked = builtinCategories.includes(category.id);
-                return (
-                  <div
-                    key={category.id}
-                    className="flex items-start justify-between gap-3 rounded-md border px-3 py-2.5"
-                  >
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium">
-                          {t(`categories.${category.id}.label`, {
-                            defaultValue: category.label,
-                          })}
-                        </span>
-                        <Badge variant="secondary" className="text-[11px]">
-                          {t('wordCountUnit', { count: category.wordCount })}
-                        </Badge>
-                      </div>
-                      <p className="text-muted-foreground text-xs">
-                        {t(`categories.${category.id}.description`, {
-                          defaultValue: category.description,
-                        })}
-                      </p>
-                    </div>
-                    <Switch
-                      checked={checked}
-                      onCheckedChange={(value) => toggleBuiltinCategory(category.id, value)}
-                      disabled={!enabled}
-                    />
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
         {/* 自定义补充黑名单 + 白名单 */}
         <div className="grid gap-4 pt-1 sm:grid-cols-2">
           <div className="space-y-2">
@@ -370,7 +292,6 @@ export default function ModerationTab({
 
       {/* 2. 在线测试框 */}
       <ModerationTestPanel
-        builtinCategories={builtinCategories}
         blockWords={parsedWords}
         allowWords={parsedAllowWords}
         tencent={tencent}

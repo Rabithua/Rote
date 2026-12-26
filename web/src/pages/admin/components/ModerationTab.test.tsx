@@ -28,7 +28,6 @@ const mockLogsPayload = {
   todayCount: 1,
   config: {
     enabled: true,
-    builtinCategories: ['violence_weapons', 'politics', 'pornography', 'illegal_black'] as const,
     blockWords: ['违禁测试词'],
     allowWords: [],
     checkPublicNotes: true,
@@ -49,16 +48,7 @@ const mockLogsPayload = {
       imageBizType: '',
     },
   },
-  lexicon: {
-    version: '2026.12-lite',
-    activeWordCount: 3185,
-    categories: [
-      { id: 'violence_weapons', label: '暴恐与涉枪涉爆', description: 'desc', wordCount: 611 },
-      { id: 'politics', label: '涉政与违法违规', description: 'desc', wordCount: 1001 },
-      { id: 'pornography', label: '涉黄与低俗', description: 'desc', wordCount: 541 },
-      { id: 'illegal_black', label: '赌毒诈与黑灰产', description: 'desc', wordCount: 1031 },
-    ],
-  },
+  activeWordCount: 1,
 };
 
 vi.mock('@/utils/api', () => ({
@@ -117,7 +107,7 @@ describe('ModerationTab', () => {
       />
     );
 
-    expect(screen.getByText('activeWordsBadge:3,185')).toBeInTheDocument();
+    expect(screen.getByText('activeWordsBadge:1')).toBeInTheDocument();
     expect(screen.getByText('alice')).toBeInTheDocument();
 
     const allowBox = screen.getByLabelText('allowWordsLabel') as HTMLTextAreaElement;
@@ -149,7 +139,6 @@ describe('ModerationTab', () => {
         config: {
           contentModeration: {
             enabled: true,
-            builtinCategories: ['illegal_black', 'politics', 'pornography', 'violence_weapons'],
             blockWords: ['违禁测试词'],
             allowWords: ['防范电信诈骗'],
             checkPublicNotes: true,
@@ -177,14 +166,14 @@ describe('ModerationTab', () => {
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
   });
 
-  it('runs live rule tests with current draft categories and allowlist', async () => {
+  it('runs live rule tests with current draft blocklist and allowlist', async () => {
     post.mockResolvedValue({
       data: {
         blocked: true,
-        matchedWord: '枪支弹药',
-        category: 'violence_weapons',
-        categoryLabel: '暴恐与涉枪涉爆',
-        checkedWordCount: 3185,
+        matchedWord: '违禁测试词',
+        category: 'custom',
+        categoryLabel: '自定义词库',
+        checkedWordCount: 1,
         durationMs: 0.12,
       },
     });
@@ -199,16 +188,15 @@ describe('ModerationTab', () => {
     );
 
     fireEvent.change(screen.getByPlaceholderText('testPlaceholder'), {
-      target: { value: '严禁枪支弹药' },
+      target: { value: '包含 违禁测试词 的内容' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'testButton' }));
 
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith('/admin/moderation/test', {
         mode: 'public_note',
-        text: '严禁枪支弹药',
+        text: '包含 违禁测试词 的内容',
         imageUrl: undefined,
-        builtinCategories: ['illegal_black', 'politics', 'pornography', 'violence_weapons'],
         blockWords: ['违禁测试词'],
         allowWords: [],
         tencent: {
@@ -226,6 +214,6 @@ describe('ModerationTab', () => {
         },
       })
     );
-    expect(screen.getByText('testBlocked:3,185')).toBeInTheDocument();
+    expect(screen.getByText('testBlocked:1')).toBeInTheDocument();
   });
 });

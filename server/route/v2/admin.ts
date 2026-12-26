@@ -3,13 +3,10 @@ import { saveAiSettings, getStoredAiConfig } from '../../embeddings/configStore'
 import { EmbeddingError } from '../../embeddings/errors';
 import {
   buildAdminModerationConfig,
-  BUILTIN_LEXICON_VERSION,
   getActiveModerationWordCount,
-  getBuiltinLexiconCatalog,
   listModerationLogs,
   testContentModeration,
 } from '../../moderation/service';
-import { isBuiltinLexiconCategory } from '../../moderation/lexicon';
 import { Hono } from 'hono';
 import { authenticateJWT, optionalJWT, requireSuperAdmin } from '../../middleware/jwtAuth';
 import type {
@@ -597,14 +594,7 @@ adminRouter.get('/moderation/logs', authenticateJWT, requireSuperAdmin, async (c
       createResponse({
         ...logs,
         config: maskContentModerationSecretsForAdmin(config),
-        lexicon: {
-          version: BUILTIN_LEXICON_VERSION,
-          categories: getBuiltinLexiconCatalog(),
-          activeWordCount: getActiveModerationWordCount({
-            builtinCategories: config.builtinCategories,
-            blockWords: config.blockWords,
-          }),
-        },
+        activeWordCount: getActiveModerationWordCount({ blockWords: config.blockWords }),
       }),
       200
     );
@@ -631,9 +621,6 @@ adminRouter.post('/moderation/test', authenticateJWT, requireSuperAdmin, async (
     const blockWords = Array.isArray(body.blockWords)
       ? body.blockWords.filter((item: unknown): item is string => typeof item === 'string')
       : undefined;
-    const builtinCategories = Array.isArray(body.builtinCategories)
-      ? body.builtinCategories.filter(isBuiltinLexiconCategory)
-      : undefined;
     const allowWords = Array.isArray(body.allowWords)
       ? body.allowWords.filter((item: unknown): item is string => typeof item === 'string')
       : undefined;
@@ -651,7 +638,6 @@ adminRouter.post('/moderation/test', authenticateJWT, requireSuperAdmin, async (
       mode,
       imageUrl,
       blockWords,
-      builtinCategories,
       allowWords,
       tencent: resolvedTencent,
     });

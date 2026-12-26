@@ -1636,26 +1636,8 @@
         "scenePublicNotes": "公開ノート・公開記事",
         "sceneProfile": "プロフィール・登録ユーザー名",
         "sceneReactions": "カスタムリアクション",
-        "builtinTitle": "内蔵コンプライアンス辞書（有効 {{count}} 語）",
-        "builtinVersion": "辞書 v{{version}} · DFA エンジン",
         "wordCountUnit": "{{count}} 語",
         "categories": {
-          "violence_weapons": {
-            "label": "暴力・銃器・爆発物",
-            "description": "テロ・銃器・爆発物製造などの高リスク禁止語"
-          },
-          "politics": {
-            "label": "法令・コンプライアンス",
-            "description": "法令違反・コンプライアンス審査対象の禁止語"
-          },
-          "pornography": {
-            "label": "成人向け・露骨表現",
-            "description": "ポルノ・違法風俗などの禁止語"
-          },
-          "illegal_black": {
-            "label": "賭博・薬物・詐欺",
-            "description": "違法賭博・薬物・詐欺・違法広告などの禁止語"
-          },
           "custom": "カスタム辞書"
         },
         "customWordsLabel": "カスタム禁止リスト（1行1語）",

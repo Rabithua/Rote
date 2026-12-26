@@ -5,18 +5,12 @@ import { isCnComplianceEnabled } from '../compliance/config';
 import { articles, attachments, contentModerationLogs, rotes } from '../drizzle/schema';
 import { isPresetReaction } from '../reactions/policy';
 import type {
-  BuiltinLexiconCategory,
   SecurityConfig,
   StorageConfig,
   TencentContentModerationConfig,
 } from '../types/config';
 import { getConfig } from '../utils/config';
 import db from '../utils/drizzle';
-import {
-  BUILTIN_LEXICON_VERSION,
-  getBuiltinLexiconCatalog,
-  isBuiltinLexiconCategory,
-} from './lexicon';
 import {
   buildAdminModerationConfig,
   DEFAULT_BLOCK_WORDS,
@@ -47,7 +41,6 @@ import {
 
 export {
   buildAdminModerationConfig,
-  BUILTIN_LEXICON_VERSION,
   DEFAULT_BLOCK_WORDS,
   DEFAULT_CONTENT_MODERATION_CONFIG,
   DEFAULT_TENCENT_MODERATION_CONFIG,
@@ -55,7 +48,6 @@ export {
   findBlockedWord,
   findBlockedWordWithConfig,
   getActiveModerationWordCount,
-  getBuiltinLexiconCatalog,
   getStartOfDayInTimeZone,
   isCustomReactionAllowed,
   normalizeTextForModeration,
@@ -266,7 +258,6 @@ export async function assertContentAllowed(params: {
   if (nonEmptyTexts.length > 0) {
     // 1. Local DFA fast path (<1ms) runs before any external cloud API call.
     const hit = findBlockedWordWithConfig(nonEmptyTexts, {
-      builtinCategories: config.builtinCategories,
       blockWords: config.blockWords,
       allowWords: config.allowWords,
     });
@@ -571,7 +562,6 @@ export async function testContentModeration(
     mode?: ModerationScene;
     imageUrl?: string;
     blockWords?: string[];
-    builtinCategories?: BuiltinLexiconCategory[];
     allowWords?: string[];
     tencent?: Partial<TencentContentModerationConfig>;
   }
@@ -583,9 +573,6 @@ export async function testContentModeration(
   const blockWords = Array.isArray(overrides?.blockWords)
     ? overrides.blockWords.map((w) => w.trim()).filter(Boolean)
     : config.blockWords;
-  const builtinCategories = Array.isArray(overrides?.builtinCategories)
-    ? Array.from(new Set(overrides.builtinCategories.filter(isBuiltinLexiconCategory)))
-    : config.builtinCategories;
   const allowWords = Array.isArray(overrides?.allowWords)
     ? overrides.allowWords.map((w) => w.trim()).filter(Boolean)
     : config.allowWords;
@@ -597,7 +584,7 @@ export async function testContentModeration(
       })
     : config.tencent;
 
-  const checkedWordCount = getActiveModerationWordCount({ builtinCategories, blockWords });
+  const checkedWordCount = getActiveModerationWordCount({ blockWords });
 
   if (mode === 'image') {
     const targetUrl = (overrides?.imageUrl || text).trim();
@@ -667,7 +654,6 @@ export async function testContentModeration(
 
   const start = performance.now();
   const hit = findBlockedWordWithConfig([text], {
-    builtinCategories,
     blockWords,
     allowWords,
   });

@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'bun:test';
 import {
-  ALL_BUILTIN_LEXICON_CATEGORIES,
-  getBuiltinLexiconCatalog,
-  loadBuiltinLexicon,
-} from './lexicon';
-import {
   buildAdminModerationConfig,
   DEFAULT_BLOCK_WORDS,
   extractMarkdownImageUrls,
@@ -26,7 +21,7 @@ import {
 import { parseSecuritySettingsUpdate, readSecuritySettings } from '../settings/securitySettings';
 
 describe('content moderation & reaction policy', () => {
-  it('defaults to enabling custom reactions and keeping moderation low-sensitivity (disabled, empty builtin lexicon, Block-only fail-open)', () => {
+  it('defaults to enabling custom reactions and keeping moderation low-sensitivity (disabled, Block-only fail-open)', () => {
     expect(isCustomReactionAllowed(null)).toBe(true);
     expect(isCustomReactionAllowed({ allowCustomReactions: false })).toBe(false);
     expect(isCustomReactionAllowed({ allowCustomReactions: true })).toBe(true);
@@ -36,39 +31,30 @@ describe('content moderation & reaction policy', () => {
     expect(cfg.checkPublicNotes).toBe(true);
     expect(cfg.checkProfile).toBe(true);
     expect(cfg.checkReactions).toBe(true);
-    expect(cfg.builtinCategories).toEqual([]);
     expect(cfg.blockWords).toEqual([...DEFAULT_BLOCK_WORDS]);
     expect(cfg.allowWords).toEqual([]);
     expect(cfg.tencent.blockSuggestion).toBe('Block');
     expect(cfg.tencent.failurePolicy).toBe('fail_open');
 
-    const catalog = getBuiltinLexiconCatalog();
-    expect(catalog.length).toBe(4);
-    for (const item of catalog) {
-      expect(item.wordCount).toBeGreaterThan(400);
-    }
     expect(
       getActiveModerationWordCount({
-        builtinCategories: ALL_BUILTIN_LEXICON_CATEGORIES,
         blockWords: cfg.blockWords,
       })
-    ).toBeGreaterThan(3000);
+    ).toBe(DEFAULT_BLOCK_WORDS.length);
   });
 
-  it('matches blocked words via DFA across built-in categories, custom words, and obfuscation', () => {
+  it('matches blocked words via DFA across custom words and obfuscation', () => {
     expect(normalizeTextForModeration('VPN\u200B出售')).toBe('vpn出售');
 
     const benign =
       '今天记录一下 TypeScript、React 和 Docker 的性能优化笔记，顺便整理分析 analytics 数据与网络代理配置。';
     expect(
       findBlockedWordWithConfig([benign], {
-        builtinCategories: ALL_BUILTIN_LEXICON_CATEGORIES,
         blockWords: DEFAULT_BLOCK_WORDS,
       })
     ).toBeNull();
 
     const customHit = findBlockedWordWithConfig(['包含 违禁\u200B测试词 的公开笔记'], {
-      builtinCategories: ALL_BUILTIN_LEXICON_CATEGORIES,
       blockWords: DEFAULT_BLOCK_WORDS,
     });
     expect(customHit).toEqual({
@@ -78,81 +64,58 @@ describe('content moderation & reaction policy', () => {
       excerpt: '包含 违禁\u200B测试词 的公开笔记',
     });
 
-    const violenceHit = findBlockedWordWithConfig(['严禁私造枪支弹药'], {
-      builtinCategories: ALL_BUILTIN_LEXICON_CATEGORIES,
-      blockWords: [],
+    const obfuscatedHit = findBlockedWordWithConfig(['出售 vpn 出售 通道'], {
+      blockWords: ['vpn出售'],
     });
-    expect(violenceHit?.category).toBe('violence_weapons');
-    expect(violenceHit?.categoryLabel).toBe('暴恐与涉枪涉爆');
-
-    const illegalHit = findBlockedWordWithConfig(['出售 vpn 出售 通道'], {
-      builtinCategories: ALL_BUILTIN_LEXICON_CATEGORIES,
-      blockWords: [],
-    });
-    expect(illegalHit?.category).toBe('illegal_black');
-    expect(illegalHit?.matchedWord).toBe('vpn出售');
+    expect(obfuscatedHit?.category).toBe('custom');
+    expect(obfuscatedHit?.matchedWord).toBe('vpn出售');
 
     // Legacy direct helper remains compatible
     expect(findBlockedWord(['包含 赌博 内容'], ['赌博'])?.matchedWord).toBe('赌博');
   });
 
-  it('respects ASCII word boundaries, category toggles, and allowlist masking', () => {
+  it('respects ASCII word boundaries and allowlist masking', () => {
     // Pure ASCII words require word boundaries so normal English words are not false-matched
     expect(
       findBlockedWordWithConfig(['The heroine saved the day in analytics'], {
-        builtinCategories: ALL_BUILTIN_LEXICON_CATEGORIES,
         blockWords: ['heroin', 'anal'],
       })
     ).toBeNull();
     expect(
       findBlockedWordWithConfig(['sell heroin online'], {
-        builtinCategories: [],
         blockWords: ['heroin'],
       })?.matchedWord
     ).toBe('heroin');
 
-    // Disabling illegal_black stops matching built-in gambling words
-    expect(
-      findBlockedWordWithConfig(['禁止参与线上赌场'], {
-        builtinCategories: ['violence_weapons'],
-        blockWords: [],
-      })
-    ).toBeNull();
-
     // Allowlist masks safe phrases without allowing the same word outside the phrase
     expect(
       findBlockedWordWithConfig(['这篇合规说明讨论如何防范电信诈骗风险'], {
-        builtinCategories: ALL_BUILTIN_LEXICON_CATEGORIES,
-        blockWords: [],
+        blockWords: ['电信诈骗'],
         allowWords: ['防范电信诈骗'],
       })
     ).toBeNull();
     expect(
       findBlockedWordWithConfig(['防范电信诈骗很重要，但有人搞电信诈骗'], {
-        builtinCategories: ALL_BUILTIN_LEXICON_CATEGORIES,
-        blockWords: [],
+        blockWords: ['电信诈骗'],
         allowWords: ['防范电信诈骗'],
       })?.matchedWord
     ).toBe('电信诈骗');
   });
 
-  it('scans long text against the full built-in lexicon in milliseconds', () => {
-    const lexicon = loadBuiltinLexicon();
-    expect(Object.keys(lexicon).length).toBe(4);
+  it('scans long text against custom blocklist in milliseconds', () => {
     const longNote =
       '这是一段用于性能测试的正常中文技术开发笔记内容，记录日常研发进展与复盘。'.repeat(40);
+    const customWords = Array.from({ length: 200 }, (_, i) => `自定义违禁词${i}`);
     // Warm up compiled DFA cache
     findBlockedWordWithConfig([longNote], {
-      builtinCategories: ALL_BUILTIN_LEXICON_CATEGORIES,
-      blockWords: DEFAULT_BLOCK_WORDS,
+      blockWords: customWords,
     });
 
     const start = performance.now();
     for (let i = 0; i < 20; i++) {
       expect(
         findBlockedWordWithConfig([longNote], {
-          builtinCategories: ALL_BUILTIN_LEXICON_CATEGORIES,
-          blockWords: DEFAULT_BLOCK_WORDS,
+          blockWords: customWords,
         })
       ).toBeNull();
     }
@@ -170,12 +133,11 @@ describe('content moderation & reaction policy', () => {
     expect(mayAddReaction(false, '自定义评论', true)).toBe(false);
   });
 
-  it('validates and deduplicates contentModeration builtinCategories, blockWords, and allowWords', () => {
+  it('validates and deduplicates contentModeration blockWords and allowWords', () => {
     const parsed = parseSecuritySettingsUpdate({
       allowCustomReactions: false,
       contentModeration: {
         enabled: true,
-        builtinCategories: ['violence_weapons', 'politics', 'politics'],
         blockWords: [' 违禁测试词 ', '赌博', '赌博', ''],
         allowWords: [' 防范电信诈骗 ', '防范电信诈骗', ''],
         checkPublicNotes: true,
@@ -186,7 +148,6 @@ describe('content moderation & reaction policy', () => {
     expect(parsed.allowCustomReactions).toBe(false);
     expect(parsed.contentModeration).toEqual({
       enabled: true,
-      builtinCategories: ['violence_weapons', 'politics'],
       blockWords: ['违禁测试词', '赌博'],
       allowWords: ['防范电信诈骗'],
       checkPublicNotes: true,
@@ -198,7 +159,7 @@ describe('content moderation & reaction policy', () => {
       parseSecuritySettingsUpdate({
         contentModeration: {
           enabled: true,
-          builtinCategories: ['unknown_category'],
+          unknownField: ['x'],
           blockWords: [],
           checkPublicNotes: true,
           checkProfile: true,
@@ -208,16 +169,11 @@ describe('content moderation & reaction policy', () => {
     ).toThrow('security_settings_invalid');
   });
 
-  it('deduplicates overlapping custom and built-in words in active word count and resolves timezone day start', () => {
-    const baseCount = getActiveModerationWordCount({
-      builtinCategories: ['illegal_black'],
-      blockWords: [],
-    });
-    const withDuplicate = getActiveModerationWordCount({
-      builtinCategories: ['illegal_black'],
+  it('deduplicates custom words in active word count and resolves timezone day start', () => {
+    const count = getActiveModerationWordCount({
       blockWords: ['赌博', '赌博', '专属测试词'],
     });
-    expect(withDuplicate).toBe(baseCount + 1);
+    expect(count).toBe(2);
 
     // 2026-12-24T17:00:00Z is 2026-12-25 01:00 Asia/Shanghai -> midnight is 2026-12-24T16:00:00Z
     expect(
@@ -233,7 +189,6 @@ describe('content moderation & reaction policy', () => {
     const parsed = parseSecuritySettingsUpdate({
       contentModeration: {
         enabled: true,
-        builtinCategories: [],
         blockWords: [],
         allowWords: [],
         checkPublicNotes: true,
