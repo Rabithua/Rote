@@ -1,5 +1,4 @@
 import type {
-  BuiltinLexiconCategory,
   ContentModerationConfig,
   ModerationFailurePolicy,
   SecurityConfig,
@@ -13,18 +12,12 @@ import {
   DEFAULT_TENCENT_TMS_ENDPOINT,
   type ResolvedTencentModerationConfig,
 } from './tencentModeration';
-import {
-  BUILTIN_LEXICON_CATEGORY_META,
-  getBuiltinCategoryWords,
-  isBuiltinLexiconCategory,
-} from './lexicon';
 
 export type ModerationScene = 'public_note' | 'profile' | 'reaction' | 'image';
-export type ModerationCategory = BuiltinLexiconCategory | 'custom' | 'tencent';
+export type ModerationCategory = 'custom' | 'tencent';
 
 export interface ResolvedContentModerationConfig {
   enabled: boolean;
-  builtinCategories: BuiltinLexiconCategory[];
   blockWords: string[];
   allowWords: string[];
   checkPublicNotes: boolean;
@@ -63,7 +56,6 @@ export const DEFAULT_TENCENT_MODERATION_CONFIG: ResolvedTencentModerationConfig 
 
 export const DEFAULT_CONTENT_MODERATION_CONFIG: ResolvedContentModerationConfig = {
   enabled: false,
-  builtinCategories: [],
   blockWords: [...DEFAULT_BLOCK_WORDS],
   allowWords: [],
   checkPublicNotes: true,
@@ -74,9 +66,8 @@ export const DEFAULT_CONTENT_MODERATION_CONFIG: ResolvedContentModerationConfig 
 };
 
 export function getModerationCategoryLabel(category: ModerationCategory): string {
-  if (category === 'custom') return CUSTOM_CATEGORY_LABEL;
   if (category === 'tencent') return '腾讯云内容安全';
-  return BUILTIN_LEXICON_CATEGORY_META[category]?.label ?? category;
+  return CUSTOM_CATEGORY_LABEL;
 }
 
 export function isCustomReactionAllowed(securityConfig?: Partial<SecurityConfig> | null): boolean {
@@ -197,19 +188,14 @@ export function resolveContentModerationConfig(
     return {
       ...DEFAULT_CONTENT_MODERATION_CONFIG,
       enabled: envAutoEnabled,
-      builtinCategories: [],
       blockWords: [...DEFAULT_CONTENT_MODERATION_CONFIG.blockWords],
       allowWords: [],
       tencent,
     };
   }
-  const builtinCategories = Array.isArray(configured.builtinCategories)
-    ? Array.from(new Set(configured.builtinCategories.filter(isBuiltinLexiconCategory)))
-    : [];
 
   return {
     enabled: configured.enabled ?? envAutoEnabled,
-    builtinCategories,
     blockWords: Array.isArray(configured.blockWords)
       ? dedupeWords(configured.blockWords)
       : [...DEFAULT_BLOCK_WORDS],
@@ -392,28 +378,7 @@ function maskAllowWords(text: string, allowWords: readonly string[], compact: bo
   return masked;
 }
 
-const builtinMatcherCache = new Map<string, CompiledMatcher>();
 let customMatcherCache: { key: string; matcher: CompiledMatcher } | null = null;
-
-function getBuiltinMatcher(categories: readonly BuiltinLexiconCategory[]): CompiledMatcher {
-  const sorted = [...categories].sort();
-  const cacheKey = sorted.join(',');
-  const cached = builtinMatcherCache.get(cacheKey);
-  if (cached) return cached;
-
-  const entries: Array<{ word: string; category: ModerationCategory }> = [];
-  for (const category of sorted) {
-    for (const word of getBuiltinCategoryWords(category)) {
-      entries.push({ word, category });
-    }
-  }
-  const compiled = compileMatcher(entries);
-  if (builtinMatcherCache.size >= 8) {
-    builtinMatcherCache.clear();
-  }
-  builtinMatcherCache.set(cacheKey, compiled);
-  return compiled;
-}
 
 function getCustomMatcher(words: readonly string[]): CompiledMatcher {
   const key = words.join('\n');
@@ -441,18 +406,8 @@ function matchWithMatcher(
   return null;
 }
 
-export function getActiveModerationWordCount(options: {
-  builtinCategories?: readonly BuiltinLexiconCategory[];
-  blockWords?: readonly string[];
-}): number {
+export function getActiveModerationWordCount(options: { blockWords?: readonly string[] }): number {
   const seen = new Set<string>();
-  for (const category of options.builtinCategories ?? []) {
-    for (const word of getBuiltinCategoryWords(category)) {
-      const normalized = normalizeTextForModeration(word);
-      if (!normalized) continue;
-      seen.add(isPureAscii(normalized) ? normalized : normalized.replace(/\s+/g, ''));
-    }
-  }
   for (const word of options.blockWords ?? []) {
     const normalized = normalizeTextForModeration(word);
     if (!normalized) continue;
@@ -498,19 +453,15 @@ export function getStartOfDayInTimeZone(
 export function findBlockedWordWithConfig(
   texts: Array<string | null | undefined>,
   options: {
-    builtinCategories?: readonly BuiltinLexiconCategory[];
     blockWords?: readonly string[];
     allowWords?: readonly string[];
   }
 ): ModerationHit | null {
   const customWords = options.blockWords ?? [];
-  const builtinCategories = options.builtinCategories ?? [];
   const allowWords = options.allowWords ?? [];
 
   const customMatcher = customWords.length > 0 ? getCustomMatcher(customWords) : null;
-  const builtinMatcher = builtinCategories.length > 0 ? getBuiltinMatcher(builtinCategories) : null;
-
-  if (!customMatcher && !builtinMatcher) return null;
+  if (!customMatcher) return null;
 
   for (const text of texts) {
     if (!text) continue;
@@ -521,10 +472,7 @@ export function findBlockedWordWithConfig(
     const screenedCompact =
       allowWords.length > 0 ? maskAllowWords(compact, allowWords, true) : compact;
 
-    // Check custom block words first so admin-added rules take clear priority.
-    const hit =
-      (customMatcher && matchWithMatcher(screenedNormalized, screenedCompact, customMatcher)) ||
-      (builtinMatcher && matchWithMatcher(screenedNormalized, screenedCompact, builtinMatcher));
+    const hit = matchWithMatcher(screenedNormalized, screenedCompact, customMatcher);
 
     if (hit) {
       return {
@@ -546,7 +494,6 @@ export function findBlockedWord(
   allowWords: readonly string[] = []
 ): { matchedWord: string; excerpt: string } | null {
   const hit = findBlockedWordWithConfig(texts, {
-    builtinCategories: [],
     blockWords,
     allowWords,
   });

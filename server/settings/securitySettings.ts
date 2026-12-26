@@ -1,12 +1,10 @@
 import { SignJWT } from 'jose';
-import { isBuiltinLexiconCategory } from '../moderation/lexicon';
 import {
   maskContentModerationSecretsForAdmin,
   maskOAuthSecretsForAdmin,
   maskPhoneVerificationSecretsForAdmin,
 } from './adminSecrets';
 import type {
-  BuiltinLexiconCategory,
   ModerationFailurePolicy,
   SecurityConfig,
   SecuritySettings,
@@ -106,7 +104,6 @@ export function parseSecuritySettingsUpdate(value: unknown): SecuritySettingsUpd
     if (!isRecord(cm)) return invalid();
     const allowedCmKeys = new Set([
       'enabled',
-      'builtinCategories',
       'blockWords',
       'allowWords',
       'checkPublicNotes',
@@ -133,17 +130,6 @@ export function parseSecuritySettingsUpdate(value: unknown): SecuritySettingsUpd
         seen.add(key);
         normalizedWords.push(trimmed);
       }
-    }
-
-    let normalizedBuiltinCategories: BuiltinLexiconCategory[] | undefined;
-    if (Object.prototype.hasOwnProperty.call(cm, 'builtinCategories')) {
-      if (!Array.isArray(cm.builtinCategories)) return invalid();
-      const catSet = new Set<BuiltinLexiconCategory>();
-      for (const raw of cm.builtinCategories) {
-        if (!isBuiltinLexiconCategory(raw)) return invalid();
-        catSet.add(raw);
-      }
-      normalizedBuiltinCategories = Array.from(catSet);
     }
 
     let normalizedAllowWords: string[] | undefined;
@@ -259,9 +245,6 @@ export function parseSecuritySettingsUpdate(value: unknown): SecuritySettingsUpd
 
     value.contentModeration = {
       enabled: cm.enabled,
-      ...(normalizedBuiltinCategories !== undefined
-        ? { builtinCategories: normalizedBuiltinCategories }
-        : {}),
       blockWords: normalizedWords,
       ...(normalizedAllowWords !== undefined ? { allowWords: normalizedAllowWords } : {}),
       checkPublicNotes: cm.checkPublicNotes,

@@ -1636,26 +1636,8 @@
         "scenePublicNotes": "公开笔记（含公开文章与私密转公开）",
         "sceneProfile": "用户资料与注册名",
         "sceneReactions": "自定义 Reaction",
-        "builtinTitle": "内置合规词库（按需启用，共 {{count}} 词生效）",
-        "builtinVersion": "词库版本 {{version}} · DFA 引擎",
         "wordCountUnit": "{{count}} 词",
         "categories": {
-          "violence_weapons": {
-            "label": "暴恐与涉枪涉爆",
-            "description": "暴力恐怖、枪支弹药、爆炸物制作等高危违禁词"
-          },
-          "politics": {
-            "label": "涉政与违法违规",
-            "description": "反动言论、违法政治、涉贪腐等合规必查词"
-          },
-          "pornography": {
-            "label": "涉黄与低俗",
-            "description": "色情、招嫖、裸聊等低俗违禁词"
-          },
-          "illegal_black": {
-            "label": "赌毒诈与黑灰产",
-            "description": "网络赌博、毒品、电信诈骗、假证发票等黑灰产词"
-          },
           "custom": "自定义词库"
         },
         "customWordsLabel": "自定义补充黑名单（每行一词）",
@@ -1668,7 +1650,7 @@
         "saveFailed": "保存失败：{{error}}",
         "testTitle": "敏感词规则在线测试",
         "testDesc": "实时验证腾讯云内容安全与本地规则的拦截效果（不会写入正式审计日志）。",
-        "testPlaceholder": "例如：这是一条包含 违禁测试词 或 枪支弹药 的公开笔记",
+        "testPlaceholder": "例如：这是一条包含 违禁测试词 的公开笔记",
         "testEmptyWarning": "请先输入要测试的文本",
         "testButton": "测试检测",
         "testingButton": "检测中...",
