@@ -203,7 +203,7 @@ describe('admin settings unsaved changes integration', () => {
     expect(screen.getByLabelText('site.icpRecord')).toBeVisible();
   });
 
-  it('shows a single collapsible compliance tab when CN_COMPLIANCE_ENABLED is true', async () => {
+  it('shows compliance sub-tabs when CN_COMPLIANCE_ENABLED is true', async () => {
     serverConfig = {
       ...serverConfig,
       features: { cnComplianceEnabled: true },
@@ -211,14 +211,14 @@ describe('admin settings unsaved changes integration', () => {
     await mount();
 
     tab('compliance');
-    const moderationTrigger = screen.getByRole('button', { name: /moderation\.title/ });
-    const phoneTrigger = screen.getByRole('button', { name: /phoneVerification\.title/ });
-    expect(moderationTrigger).toHaveAttribute('aria-expanded', 'false');
-    expect(phoneTrigger).toHaveAttribute('aria-expanded', 'false');
-    expect(get).toHaveBeenCalledTimes(1);
+    const moderationTab = screen.getByRole('tab', { name: /moderation\.title/ });
+    const phoneTab = screen.getByRole('tab', { name: /phoneVerification\.title/ });
+    expect(moderationTab).toHaveAttribute('aria-selected', 'true');
+    expect(phoneTab).toHaveAttribute('aria-selected', 'false');
 
-    fireEvent.click(phoneTrigger);
-    expect(phoneTrigger).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.mouseDown(phoneTab);
+    fireEvent.click(phoneTab);
+    await waitFor(() => expect(phoneTab).toHaveAttribute('aria-selected', 'true'));
     expect(screen.getByText('phoneVerification.enabled')).toBeVisible();
   });
 });
