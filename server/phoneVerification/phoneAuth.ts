@@ -150,3 +150,70 @@ export async function registerAccountWithVerifiedPhone(
     refreshToken,
   };
 }
+
+export async function bindPhoneToAccount(userId: string, claims: VerifiedPhoneClaims) {
+  let updatedUser;
+  try {
+    updatedUser = await db.transaction(async (tx) => {
+      const [currentUser] = await tx
+        .select({ id: users.id, phoneHash: users.phoneHash })
+        .from(users)
+        .where(eq(users.id, userId))
+        .for('update');
+      if (!currentUser) {
+        throw new PhoneVerificationError('phone_user_not_found', '用户不存在', 404);
+      }
+      if (currentUser.phoneHash === claims.phoneHash) {
+        throw new PhoneVerificationError(
+          'phone_already_bound_to_self',
+          '当前账号已绑定该手机号',
+          409
+        );
+      }
+
+      const [existingByPhone] = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.phoneHash, claims.phoneHash))
+        .limit(1);
+      if (existingByPhone) {
+        throw new PhoneVerificationError('phone_already_registered', '该手机号已绑定其他账号', 409);
+      }
+
+      const verifiedAt = new Date();
+      const [updated] = await tx
+        .update(users)
+        .set({
+          phoneMasked: claims.phoneMasked,
+          phoneHash: claims.phoneHash,
+          phoneVerifiedAt: verifiedAt,
+          phoneVerifyMethod: claims.method,
+          updatedAt: verifiedAt,
+        })
+        .where(eq(users.id, userId))
+        .returning({
+          phoneMasked: users.phoneMasked,
+          phoneVerifiedAt: users.phoneVerifiedAt,
+          phoneVerifyMethod: users.phoneVerifyMethod,
+        });
+      if (!updated) {
+        throw new PhoneVerificationError('phone_user_not_found', '用户不存在', 404);
+      }
+      return updated;
+    });
+  } catch (error) {
+    if (error instanceof PhoneVerificationError) {
+      throw error;
+    }
+    if (isUniqueConstraint(error, 'phoneHash')) {
+      throw new PhoneVerificationError('phone_already_registered', '该手机号已绑定其他账号', 409);
+    }
+    throw error;
+  }
+
+  return {
+    phoneMasked: updatedUser.phoneMasked ?? claims.phoneMasked,
+    phoneVerifiedAt: updatedUser.phoneVerifiedAt,
+    phoneVerifyMethod: updatedUser.phoneVerifyMethod ?? claims.method,
+  };
+}

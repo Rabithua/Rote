@@ -3,7 +3,8 @@ import { RateLimiterMemory } from 'rate-limiter-flexible';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { AuthenticationPolicyError } from '../authentication/policy';
-import { users } from '../drizzle/schema';
+import { users, type User } from '../drizzle/schema';
+import { authenticateJWT, optionalJWT } from '../middleware/jwtAuth';
 import { assertContentAllowed } from '../moderation/service';
 import type { HonoContext, HonoVariables } from '../types/hono';
 import db from '../utils/drizzle';
@@ -17,7 +18,11 @@ import {
 } from './aliyunDypns';
 import { getPhoneVerificationConfig } from './config';
 import { PhoneVerificationError } from './errors';
-import { authenticateWithVerifiedPhone, registerAccountWithVerifiedPhone } from './phoneAuth';
+import {
+  authenticateWithVerifiedPhone,
+  bindPhoneToAccount,
+  registerAccountWithVerifiedPhone,
+} from './phoneAuth';
 import { requiresPhoneVerificationForRequest } from './region';
 import {
   hashPhone,
@@ -34,7 +39,7 @@ const smsVerifyIpLimiter = new RateLimiterMemory({ points: 30, duration: 15 * 60
 const smsVerifyPhoneLimiter = new RateLimiterMemory({ points: 8, duration: 15 * 60 });
 const carrierVerifyIpLimiter = new RateLimiterMemory({ points: 20, duration: 15 * 60 });
 
-const intentSchema = z.enum(['register', 'login']).optional();
+const intentSchema = z.enum(['register', 'login', 'bind']).optional();
 
 const carrierVerifyBodyZod = z.object({
   phoneNumber: z.string().min(1, 'Phone number is required').max(32),
@@ -78,18 +83,39 @@ async function consumeOrRateLimit(limiter: RateLimiterMemory, key: string, messa
   }
 }
 
-async function assertPhoneAvailable(phoneHash: string) {
+async function assertPhoneAvailable(phoneHash: string, currentUserId?: string) {
   const [existing] = await db
     .select({ id: users.id })
     .from(users)
     .where(eq(users.phoneHash, phoneHash))
     .limit(1);
   if (existing) {
+    if (currentUserId && existing.id === currentUserId) {
+      throw new PhoneVerificationError(
+        'phone_already_bound_to_self',
+        '当前账号已绑定该手机号',
+        409
+      );
+    }
     throw new PhoneVerificationError(
       'phone_already_registered',
-      '该手机号已绑定其他账号，请直接登录',
+      currentUserId ? '该手机号已绑定其他账号' : '该手机号已绑定其他账号，请直接登录',
       409
     );
+  }
+}
+
+async function assertPhoneAvailableForIntent(
+  c: HonoContext,
+  phoneHash: string,
+  intent: 'register' | 'login' | 'bind' | undefined
+) {
+  const resolvedIntent = intent ?? 'register';
+  if (resolvedIntent === 'register') {
+    await assertPhoneAvailable(phoneHash);
+  } else if (resolvedIntent === 'bind') {
+    const currentUser = c.get('user') as User | undefined;
+    await assertPhoneAvailable(phoneHash, currentUser?.id);
   }
 }
 
@@ -133,7 +159,7 @@ phoneVerificationRouter.get('/status', async (c: HonoContext) => {
   );
 });
 
-phoneVerificationRouter.post('/verify/carrier', async (c: HonoContext) => {
+phoneVerificationRouter.post('/verify/carrier', optionalJWT, async (c: HonoContext) => {
   c.header('Cache-Control', 'no-store');
   const config = getPhoneVerificationConfig();
   if (!config.enabled || !config.carrierEnabled) {
@@ -157,9 +183,7 @@ phoneVerificationRouter.post('/verify/carrier', async (c: HonoContext) => {
 
   const normalizedPhone = normalizeCnPhone(parsed.data.phoneNumber);
   const phoneHash = hashPhone(normalizedPhone, config.hashPepper);
-  if ((parsed.data.intent ?? 'register') === 'register') {
-    await assertPhoneAvailable(phoneHash);
-  }
+  await assertPhoneAvailableForIntent(c, phoneHash, parsed.data.intent);
 
   const passed = await verifyCarrierMobile(config, {
     phoneNumber: normalizedPhone,
@@ -185,7 +209,7 @@ phoneVerificationRouter.post('/verify/carrier', async (c: HonoContext) => {
   );
 });
 
-phoneVerificationRouter.post('/verify/one-tap', async (c: HonoContext) => {
+phoneVerificationRouter.post('/verify/one-tap', optionalJWT, async (c: HonoContext) => {
   c.header('Cache-Control', 'no-store');
   const config = getPhoneVerificationConfig();
   if (!config.enabled || !config.carrierEnabled) {
@@ -212,9 +236,7 @@ phoneVerificationRouter.post('/verify/one-tap', async (c: HonoContext) => {
   });
   const normalizedPhone = normalizeCnPhone(rawMobile);
   const phoneHash = hashPhone(normalizedPhone, config.hashPepper);
-  if ((parsed.data.intent ?? 'register') === 'register') {
-    await assertPhoneAvailable(phoneHash);
-  }
+  await assertPhoneAvailableForIntent(c, phoneHash, parsed.data.intent);
 
   const issued = await issuePhoneVerifyToken({ normalizedPhone, method: 'carrier' });
   return c.json(
@@ -228,7 +250,7 @@ phoneVerificationRouter.post('/verify/one-tap', async (c: HonoContext) => {
   );
 });
 
-phoneVerificationRouter.post('/sms/send', async (c: HonoContext) => {
+phoneVerificationRouter.post('/sms/send', optionalJWT, async (c: HonoContext) => {
   c.header('Cache-Control', 'no-store');
   const config = getPhoneVerificationConfig();
   if (!config.enabled || !config.smsEnabled) {
@@ -246,9 +268,7 @@ phoneVerificationRouter.post('/sms/send', async (c: HonoContext) => {
 
   const normalizedPhone = normalizeCnPhone(parsed.data.phoneNumber);
   const phoneHash = hashPhone(normalizedPhone, config.hashPepper);
-  if ((parsed.data.intent ?? 'register') === 'register') {
-    await assertPhoneAvailable(phoneHash);
-  }
+  await assertPhoneAvailableForIntent(c, phoneHash, parsed.data.intent);
 
   await consumeOrRateLimit(smsSendIpLimiter, getClientIp(c), '请求过于频繁，请稍后再试');
   await consumeOrRateLimit(smsSendPhoneLimiter, phoneHash, '发送过于频繁，请稍后再试');
@@ -269,7 +289,7 @@ phoneVerificationRouter.post('/sms/send', async (c: HonoContext) => {
   );
 });
 
-phoneVerificationRouter.post('/sms/verify', async (c: HonoContext) => {
+phoneVerificationRouter.post('/sms/verify', optionalJWT, async (c: HonoContext) => {
   c.header('Cache-Control', 'no-store');
   const config = getPhoneVerificationConfig();
   if (!config.enabled || !config.smsEnabled) {
@@ -299,9 +319,7 @@ phoneVerificationRouter.post('/sms/verify', async (c: HonoContext) => {
     throw new PhoneVerificationError('phone_sms_code_invalid', '验证码错误或已过期', 400);
   }
 
-  if ((parsed.data.intent ?? 'register') === 'register') {
-    await assertPhoneAvailable(phoneHash);
-  }
+  await assertPhoneAvailableForIntent(c, phoneHash, parsed.data.intent);
 
   const issued = await issuePhoneVerifyToken({ normalizedPhone, method: 'sms' });
   return c.json(
@@ -365,6 +383,24 @@ phoneVerificationRouter.post('/register', async (c: HonoContext) => {
 
   const session = await registerAccountWithVerifiedPhone(claims, parsed.data.username);
   return c.json(createResponse(session, 'Registration successful'), 201);
+});
+
+phoneVerificationRouter.post('/bind', authenticateJWT, async (c: HonoContext) => {
+  c.header('Cache-Control', 'no-store');
+  const config = getPhoneVerificationConfig();
+  if (!config.enabled) {
+    throw new PhoneVerificationError('phone_verification_disabled', '手机号验证服务未启用', 503);
+  }
+
+  const parsed = phoneAuthenticateBodyZod.safeParse(await c.req.json().catch(() => ({})));
+  if (!parsed.success) {
+    throw new PhoneVerificationError('phone_verification_required', '请先完成手机号验证', 400);
+  }
+
+  const user = c.get('user') as User;
+  const claims = await verifyPhoneVerifyToken(parsed.data.phoneVerifyToken);
+  const result = await bindPhoneToAccount(user.id, claims);
+  return c.json(createResponse(result, 'Phone number bound'), 200);
 });
 
 export default phoneVerificationRouter;

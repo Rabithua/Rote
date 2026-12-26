@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { userOAuthBindings, userPasskeys, users } from '../drizzle/schema';
+import { resolvePhoneVerificationConfig } from '../phoneVerification/config';
 import { readAuthenticationPolicy, type AuthenticationTransaction } from './policy';
 import messages from './messages.json';
 
@@ -10,6 +11,7 @@ export type LoginMethodRemoval =
 
 export interface LoginMethodState {
   hasPassword: boolean;
+  hasPhone?: boolean;
   oauthProviders: string[];
   passkeyIds: string[];
 }
@@ -24,6 +26,7 @@ export class LastLoginMethodError extends Error {
 export function hasRemainingLoginMethod(state: LoginMethodState, removal: LoginMethodRemoval) {
   return (
     (state.hasPassword && removal.type !== 'password') ||
+    Boolean(state.hasPhone) ||
     state.oauthProviders.some(
       (provider) => removal.type !== 'oauth' || provider !== removal.provider
     ) ||
@@ -45,6 +48,10 @@ export async function lockUserLoginMethods(transaction: AuthenticationTransactio
     .from(userPasskeys)
     .where(eq(userPasskeys.userid, userId));
   const { security } = await readAuthenticationPolicy(transaction);
+  const phoneConfig = resolvePhoneVerificationConfig(
+    security?.phoneVerification,
+    security?.jwtSecret
+  );
 
   return {
     user,
@@ -52,6 +59,7 @@ export async function lockUserLoginMethods(transaction: AuthenticationTransactio
     passkeys,
     methods: {
       hasPassword: Boolean(user.passwordhash && user.salt),
+      hasPhone: Boolean(user.phoneHash && phoneConfig.enabled),
       oauthProviders: bindings
         .filter(
           ({ provider }) =>

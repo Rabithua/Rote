@@ -166,6 +166,8 @@ export async function getMyProfile(userId: string): Promise<{
     providerUsername: string | null;
   }>;
   hasPassword: boolean;
+  phoneMasked: string | null;
+  phoneVerifiedAt: Date | null;
 }> {
   try {
     const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
@@ -194,6 +196,8 @@ export async function getMyProfile(userId: string): Promise<{
       updatedAt: user.updatedAt,
       allowExplore,
       hasPassword: !!user.passwordhash,
+      phoneMasked: user.phoneMasked ?? null,
+      phoneVerifiedAt: user.phoneVerifiedAt ?? null,
       // 注意：authProvider 已移除，主登录方式可以通过 passwordhash 和 oauthBindings 推断
       // - 如果有 passwordhash，主登录方式是 'local'
       // - 如果没有 passwordhash 但有 oauthBindings，主登录方式是第一个绑定的提供商

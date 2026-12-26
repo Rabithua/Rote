@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { hasRemainingLoginMethod } from '../authentication/loginMethods';
 import {
   maskPhoneVerificationSecretsForAdmin,
   phoneVerificationCredentialChanges,
@@ -181,5 +182,26 @@ describe('phoneVerification helpers', () => {
     expect(isChinaMainlandIp('1.1.1.1')).toBe(false);
     expect(isChinaMainlandIp('127.0.0.1')).toBe(false);
     expect(isChinaMainlandIp('local')).toBe(false);
+  });
+
+  it('counts a verified phone number as a remaining login method', () => {
+    expect(
+      hasRemainingLoginMethod(
+        { hasPassword: true, hasPhone: true, oauthProviders: [], passkeyIds: [] },
+        { type: 'password' }
+      )
+    ).toBe(true);
+    expect(
+      hasRemainingLoginMethod(
+        { hasPassword: false, hasPhone: true, oauthProviders: ['apple'], passkeyIds: [] },
+        { type: 'oauth', provider: 'apple' }
+      )
+    ).toBe(true);
+    expect(
+      hasRemainingLoginMethod(
+        { hasPassword: false, hasPhone: false, oauthProviders: ['apple'], passkeyIds: [] },
+        { type: 'oauth', provider: 'apple' }
+      )
+    ).toBe(false);
   });
 });

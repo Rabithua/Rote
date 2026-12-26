@@ -4,6 +4,8 @@ export type PhoneVerificationErrorCode =
   | 'phone_verification_invalid_token'
   | 'phone_number_invalid'
   | 'phone_already_registered'
+  | 'phone_already_bound_to_self'
+  | 'phone_user_not_found'
   | 'phone_username_unavailable'
   | 'phone_carrier_verify_failed'
   | 'phone_carrier_unavailable'
@@ -13,12 +15,12 @@ export type PhoneVerificationErrorCode =
 
 export class PhoneVerificationError extends Error {
   readonly code: PhoneVerificationErrorCode;
-  readonly status: 400 | 401 | 409 | 429 | 502 | 503;
+  readonly status: 400 | 401 | 404 | 409 | 429 | 502 | 503;
 
   constructor(
     code: PhoneVerificationErrorCode,
     message: string,
-    status: 400 | 401 | 409 | 429 | 502 | 503 = 400
+    status: 400 | 401 | 404 | 409 | 429 | 502 | 503 = 400
   ) {
     super(message);
     this.name = 'PhoneVerificationError';
