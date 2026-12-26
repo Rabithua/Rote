@@ -34,6 +34,20 @@ const mockLogsPayload = {
     checkPublicNotes: true,
     checkProfile: true,
     checkReactions: true,
+    checkImages: true,
+    tencent: {
+      enabled: false,
+      secretId: '',
+      secretKey: '',
+      region: 'ap-shanghai',
+      tmsEndpoint: 'https://tms.tencentcloudapi.com',
+      imsEndpoint: 'https://ims.tencentcloudapi.com',
+      timeoutMs: 3000,
+      blockSuggestion: 'Block' as const,
+      failurePolicy: 'fail_open' as const,
+      textBizType: '',
+      imageBizType: '',
+    },
   },
   lexicon: {
     version: '2026.12-lite',
@@ -141,6 +155,20 @@ describe('ModerationTab', () => {
             checkPublicNotes: true,
             checkProfile: true,
             checkReactions: true,
+            checkImages: true,
+            tencent: {
+              enabled: false,
+              secretId: '',
+              secretKey: '',
+              region: 'ap-shanghai',
+              tmsEndpoint: 'https://tms.tencentcloudapi.com',
+              imsEndpoint: 'https://ims.tencentcloudapi.com',
+              timeoutMs: 3000,
+              blockSuggestion: 'Block',
+              failurePolicy: 'fail_open',
+              textBizType: '',
+              imageBizType: '',
+            },
           },
         },
       })
@@ -177,10 +205,25 @@ describe('ModerationTab', () => {
 
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith('/admin/moderation/test', {
+        mode: 'public_note',
         text: '严禁枪支弹药',
+        imageUrl: undefined,
         builtinCategories: ['illegal_black', 'politics', 'pornography', 'violence_weapons'],
         blockWords: ['违禁测试词'],
         allowWords: [],
+        tencent: {
+          enabled: false,
+          secretId: '',
+          secretKey: '',
+          region: 'ap-shanghai',
+          tmsEndpoint: 'https://tms.tencentcloudapi.com',
+          imsEndpoint: 'https://ims.tencentcloudapi.com',
+          timeoutMs: 3000,
+          blockSuggestion: 'Block',
+          failurePolicy: 'fail_open',
+          textBizType: '',
+          imageBizType: '',
+        },
       })
     );
     expect(screen.getByText('testBlocked:3,185')).toBeInTheDocument();

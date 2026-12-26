@@ -14,16 +14,15 @@ import {
   Settings,
   Shield,
   ShieldCheck,
-  Smartphone,
   Users,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import useSWR from 'swr';
 import AIConfigTab from './components/AIConfigTab';
+import ComplianceConfigTab from './components/ComplianceConfigTab';
 import OAuthConfigTab from './components/OAuthConfigTab';
 import PermissionsTab from './components/PermissionsTab';
-import PhoneVerificationTab from './components/PhoneVerificationTab';
 import SiteConfigTab from './components/SiteConfigTab';
 import StorageConfigTab from './components/StorageConfigTab';
 import UIConfigTab from './components/UIConfigTab';
@@ -31,7 +30,6 @@ import UpdateBanner from './components/UpdateBanner';
 import UsersTab from './components/UsersTab';
 import DashboardTab from './components/DashboardTab';
 import HooksConfigTab from './components/HooksConfigTab';
-import ModerationTab from './components/ModerationTab';
 import UnsavedSettingsDialog from './settings/UnsavedSettingsDialog';
 import { useAdminNavigationGuard } from './settings/useAdminNavigationGuard';
 import { useAdminSettingsDrafts } from './settings/useAdminSettingsDrafts';
@@ -55,12 +53,11 @@ export default function AdminDashboard() {
     isSaving || permissionsSaving || autosaveSaving || userPermissionsSaving;
   const [activeTab, setActiveTab] = useState<
     | 'ai'
+    | 'compliance'
     | 'dashboard'
     | 'hooks'
-    | 'moderation'
     | 'oauth'
     | 'permissions'
-    | 'phone'
     | 'site'
     | 'storage'
     | 'ui'
@@ -95,6 +92,8 @@ export default function AdminDashboard() {
     onTabChange: setActiveTab,
   });
   const securityConfig = drafts.security.value;
+  const cnComplianceEnabled = configs?.features?.cnComplianceEnabled === true;
+  const visibleTab = activeTab === 'compliance' && !cnComplianceEnabled ? 'dashboard' : activeTab;
 
   if (!authReady) {
     return <LoadingPlaceholder className="h-dvh w-full" size={6} />;
@@ -127,7 +126,7 @@ export default function AdminDashboard() {
         {/* Tab 导航 */}
         <div className="noScrollBar flex shrink-0 divide-x overflow-x-scroll">
           <Button
-            variant={activeTab === 'dashboard' ? 'default' : 'ghost'}
+            variant={visibleTab === 'dashboard' ? 'default' : 'ghost'}
             onClick={() => navigation.requestTabChange('dashboard')}
             disabled={isNavigationLocked}
             className="flex items-center gap-2 rounded-none"
@@ -136,7 +135,7 @@ export default function AdminDashboard() {
             {t('tabs.dashboard', 'Dashboard')}
           </Button>
           <Button
-            variant={activeTab === 'site' ? 'default' : 'ghost'}
+            variant={visibleTab === 'site' ? 'default' : 'ghost'}
             onClick={() => navigation.requestTabChange('site')}
             disabled={isNavigationLocked}
             className="flex items-center gap-2 rounded-none"
@@ -145,7 +144,7 @@ export default function AdminDashboard() {
             {t('tabs.site')}
           </Button>
           <Button
-            variant={activeTab === 'storage' ? 'default' : 'ghost'}
+            variant={visibleTab === 'storage' ? 'default' : 'ghost'}
             onClick={() => navigation.requestTabChange('storage')}
             disabled={isNavigationLocked}
             className="flex items-center gap-2 rounded-none"
@@ -154,7 +153,7 @@ export default function AdminDashboard() {
             {t('tabs.storage')}
           </Button>
           <Button
-            variant={activeTab === 'ui' ? 'default' : 'ghost'}
+            variant={visibleTab === 'ui' ? 'default' : 'ghost'}
             onClick={() => navigation.requestTabChange('ui')}
             disabled={isNavigationLocked}
             className="flex items-center gap-2 rounded-none"
@@ -163,7 +162,7 @@ export default function AdminDashboard() {
             {t('tabs.ui')}
           </Button>
           <Button
-            variant={activeTab === 'users' ? 'default' : 'ghost'}
+            variant={visibleTab === 'users' ? 'default' : 'ghost'}
             onClick={() => navigation.requestTabChange('users')}
             disabled={isNavigationLocked}
             className="flex items-center gap-2 rounded-none"
@@ -172,7 +171,7 @@ export default function AdminDashboard() {
             {t('tabs.users')}
           </Button>
           <Button
-            variant={activeTab === 'permissions' ? 'default' : 'ghost'}
+            variant={visibleTab === 'permissions' ? 'default' : 'ghost'}
             onClick={() => navigation.requestTabChange('permissions')}
             disabled={isNavigationLocked}
             className="flex items-center gap-2 rounded-none"
@@ -181,7 +180,7 @@ export default function AdminDashboard() {
             {t('tabs.permissions')}
           </Button>
           <Button
-            variant={activeTab === 'ai' ? 'default' : 'ghost'}
+            variant={visibleTab === 'ai' ? 'default' : 'ghost'}
             onClick={() => navigation.requestTabChange('ai')}
             disabled={isNavigationLocked}
             className="flex items-center gap-2 rounded-none"
@@ -190,7 +189,7 @@ export default function AdminDashboard() {
             {t('tabs.ai')}
           </Button>
           <Button
-            variant={activeTab === 'hooks' ? 'default' : 'ghost'}
+            variant={visibleTab === 'hooks' ? 'default' : 'ghost'}
             onClick={() => navigation.requestTabChange('hooks')}
             disabled={isNavigationLocked}
             className="flex items-center gap-2 rounded-none"
@@ -199,7 +198,7 @@ export default function AdminDashboard() {
             {t('tabs.hooks')}
           </Button>
           <Button
-            variant={activeTab === 'oauth' ? 'default' : 'ghost'}
+            variant={visibleTab === 'oauth' ? 'default' : 'ghost'}
             onClick={() => navigation.requestTabChange('oauth')}
             disabled={isNavigationLocked}
             className="flex items-center gap-2 rounded-none"
@@ -207,36 +206,29 @@ export default function AdminDashboard() {
             <Shield className="size-4" />
             {t('tabs.oauth')}
           </Button>
-          <Button
-            variant={activeTab === 'phone' ? 'default' : 'ghost'}
-            onClick={() => navigation.requestTabChange('phone')}
-            disabled={isNavigationLocked}
-            className="flex items-center gap-2 rounded-none"
-          >
-            <Smartphone className="size-4" />
-            {t('tabs.phoneVerification', '手机号验证')}
-          </Button>
-          <Button
-            variant={activeTab === 'moderation' ? 'default' : 'ghost'}
-            onClick={() => navigation.requestTabChange('moderation')}
-            disabled={isNavigationLocked}
-            className="flex items-center gap-2 rounded-none"
-          >
-            <ShieldCheck className="size-4" />
-            {t('tabs.moderation', '内容安全')}
-          </Button>
+          {cnComplianceEnabled && (
+            <Button
+              variant={visibleTab === 'compliance' ? 'default' : 'ghost'}
+              onClick={() => navigation.requestTabChange('compliance')}
+              disabled={isNavigationLocked}
+              className="flex items-center gap-2 rounded-none"
+            >
+              <ShieldCheck className="size-4" />
+              {t('tabs.compliance')}
+            </Button>
+          )}
         </div>
 
         <fieldset disabled={isSaving} className="flex min-h-0 min-w-0 flex-1 flex-col">
           {/* 数据看板 */}
-          {activeTab === 'dashboard' && (
+          {visibleTab === 'dashboard' && (
             <div id="admin-settings-scroll" className="min-h-0 flex-1 overflow-y-auto">
               <DashboardTab />
             </div>
           )}
 
           {/* 站点配置 */}
-          {activeTab === 'site' && (
+          {visibleTab === 'site' && (
             <SiteConfigTab
               siteConfig={drafts.site.value}
               setSiteConfig={drafts.site.setValue}
@@ -250,7 +242,7 @@ export default function AdminDashboard() {
           )}
 
           {/* 存储配置 */}
-          {activeTab === 'storage' && (
+          {visibleTab === 'storage' && (
             <StorageConfigTab
               storageConfig={drafts.storage.value}
               setStorageConfig={drafts.storage.setValue}
@@ -265,7 +257,7 @@ export default function AdminDashboard() {
           )}
 
           {/* UI 配置 */}
-          {activeTab === 'ui' && (
+          {visibleTab === 'ui' && (
             <UIConfigTab
               uiConfig={drafts.ui.value}
               securityConfig={securityConfig}
@@ -302,7 +294,7 @@ export default function AdminDashboard() {
           )}
 
           {/* OAuth 配置 */}
-          {activeTab === 'oauth' && (
+          {visibleTab === 'oauth' && (
             <OAuthConfigTab
               securityConfig={securityConfig}
               setSecurityConfig={drafts.security.setValue}
@@ -316,26 +308,29 @@ export default function AdminDashboard() {
             />
           )}
 
-          {/* 手机号验证配置 */}
-          {activeTab === 'phone' && (
-            <PhoneVerificationTab
+          {/* 安全与合规（按环境变量 CN_COMPLIANCE_ENABLED 开启） */}
+          {visibleTab === 'compliance' && cnComplianceEnabled && (
+            <ComplianceConfigTab
               securityConfig={securityConfig}
               setSecurityConfig={drafts.security.setValue}
               isSaving={isSaving}
               setIsSaving={setIsSaving}
               onMutate={mutate}
-              onSaved={(phoneVerification) =>
+              onPhoneSaved={(phoneVerification) =>
                 drafts.security.markSaved(securityConfig, {
                   ...securityConfig,
                   phoneVerification,
                 })
               }
-              hasUnsavedChanges={drafts.security.isDirty}
+              hasUnsavedPhoneChanges={drafts.security.isDirty}
+              moderationDirty={moderationDirty}
+              moderationDiscardKey={moderationDiscardKey}
+              onModerationDirtyChange={setModerationDirty}
             />
           )}
 
           {/* AI 配置 */}
-          {activeTab === 'ai' && (
+          {visibleTab === 'ai' && (
             <AIConfigTab
               aiConfig={drafts.ai.value}
               setAiConfig={drafts.ai.setValue}
@@ -348,7 +343,7 @@ export default function AdminDashboard() {
           )}
 
           {/* Hook 配置 */}
-          {activeTab === 'hooks' && (
+          {visibleTab === 'hooks' && (
             <div id="admin-settings-scroll" className="min-h-0 flex-1 overflow-y-auto">
               <HooksConfigTab
                 notificationConfig={configs?.notification}
@@ -364,26 +359,14 @@ export default function AdminDashboard() {
           )}
 
           {/* 用户管理 */}
-          {activeTab === 'users' && (
+          {visibleTab === 'users' && (
             <div id="admin-settings-scroll" className="min-h-0 flex-1 overflow-y-auto">
               <UsersTab onSavingChange={setUserPermissionsSaving} />
             </div>
           )}
 
-          {/* 内容安全与合规审计 */}
-          {activeTab === 'moderation' && (
-            <ModerationTab
-              key={moderationDiscardKey}
-              securityConfig={securityConfig}
-              isSaving={isSaving}
-              setIsSaving={setIsSaving}
-              onMutate={mutate}
-              onDirtyChange={setModerationDirty}
-            />
-          )}
-
           {/* 权限管理 */}
-          {activeTab === 'permissions' && <PermissionsTab onSavingChange={setPermissionsSaving} />}
+          {visibleTab === 'permissions' && <PermissionsTab onSavingChange={setPermissionsSaving} />}
         </fieldset>
       </div>
       <UnsavedSettingsDialog {...navigation.dialogProps} />

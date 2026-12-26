@@ -1,4 +1,7 @@
 export interface SystemConfig {
+  features?: {
+    cnComplianceEnabled?: boolean;
+  };
   site?: {
     name: string;
     frontendUrl: string;
@@ -35,15 +38,7 @@ export interface SystemConfig {
     // TODO: 下下次更新移除 requireVerifiedEmailForExplore 旧配置键兼容。
     requireVerifiedEmailForExplore?: boolean;
     allowCustomReactions?: boolean;
-    contentModeration?: {
-      enabled: boolean;
-      builtinCategories?: Array<'violence_weapons' | 'politics' | 'pornography' | 'illegal_black'>;
-      blockWords: string[];
-      allowWords?: string[];
-      checkPublicNotes: boolean;
-      checkProfile: boolean;
-      checkReactions: boolean;
-    };
+    contentModeration?: ContentModerationSettings;
     phoneVerification?: PhoneVerificationSettings;
     oauth?: {
       enabled?: boolean;
@@ -97,6 +92,37 @@ export interface PhoneVerificationSettings {
   smsValidMinutes?: number;
   smsIntervalSeconds?: number;
   codeLength?: number;
+}
+
+export type TencentBlockSuggestion = 'Block' | 'Review';
+export type ModerationFailurePolicy = 'fail_open' | 'fail_closed';
+
+export interface TencentContentModerationSettings {
+  enabled: boolean;
+  configured?: boolean;
+  envConfigured?: boolean;
+  secretId?: string;
+  secretKey?: string;
+  region?: string;
+  tmsEndpoint?: string;
+  imsEndpoint?: string;
+  timeoutMs?: number;
+  blockSuggestion?: TencentBlockSuggestion;
+  failurePolicy?: ModerationFailurePolicy;
+  textBizType?: string;
+  imageBizType?: string;
+}
+
+export interface ContentModerationSettings {
+  enabled: boolean;
+  builtinCategories?: Array<'violence_weapons' | 'politics' | 'pornography' | 'illegal_black'>;
+  blockWords: string[];
+  allowWords?: string[];
+  checkPublicNotes: boolean;
+  checkProfile: boolean;
+  checkReactions: boolean;
+  checkImages?: boolean;
+  tencent?: TencentContentModerationSettings;
 }
 
 export type AdminHookEvent = 'user.registered' | 'note.public.created';

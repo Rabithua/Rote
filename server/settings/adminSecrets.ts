@@ -149,14 +149,74 @@ export function resolveMaskedPhoneVerificationSecrets(
   const next = { ...incoming };
   const priorSecret = existingValue('accessKeySecret', prior);
   if (
-    (next.accessKeySecret === MASKED_SECRET ||
-      next.accessKeySecret === '' ||
-      next.accessKeySecret === undefined) &&
-    priorSecret
+    next.accessKeySecret === MASKED_SECRET ||
+    next.accessKeySecret === '' ||
+    next.accessKeySecret === undefined
   ) {
-    next.accessKeySecret = priorSecret;
+    next.accessKeySecret = priorSecret ?? '';
   }
   return next;
+}
+
+export function maskContentModerationSecretsForAdmin(
+  contentModeration: SecretRecord | undefined | null
+): SecretRecord | undefined | null {
+  if (!contentModeration || typeof contentModeration !== 'object') return contentModeration;
+  const tencent = contentModeration.tencent;
+  if (
+    !tencent ||
+    typeof tencent !== 'object' ||
+    typeof tencent.secretKey !== 'string' ||
+    !tencent.secretKey
+  ) {
+    return contentModeration;
+  }
+  return {
+    ...contentModeration,
+    tencent: {
+      ...tencent,
+      secretKey: MASKED_SECRET,
+    },
+  };
+}
+
+export function contentModerationCredentialChanges(
+  incoming: SecretRecord | undefined | null,
+  existing: SecretRecord | undefined | null
+): boolean {
+  if (!incoming || typeof incoming !== 'object') return false;
+  const incomingTencent = incoming.tencent;
+  if (!incomingTencent || typeof incomingTencent !== 'object') return false;
+  const priorTencent = (existing?.contentModeration?.tencent || {}) as SecretRecord;
+  for (const field of ['secretId', 'secretKey', 'region', 'tmsEndpoint', 'imsEndpoint'] as const) {
+    const value = incomingTencent[field];
+    if (typeof value !== 'string' || !value || value === MASKED_SECRET) continue;
+    if (value !== existingValue(field, priorTencent)) return true;
+  }
+  return false;
+}
+
+export function resolveMaskedContentModerationSecrets(
+  incoming: SecretRecord | undefined | null,
+  existing: SecretRecord | undefined | null
+): SecretRecord | undefined | null {
+  if (!incoming || typeof incoming !== 'object') return incoming;
+  const incomingTencent = incoming.tencent;
+  if (!incomingTencent || typeof incomingTencent !== 'object') return incoming;
+  const priorTencent = (existing?.contentModeration?.tencent || {}) as SecretRecord;
+  const nextTencent = { ...incomingTencent };
+  const priorSecret = existingValue('secretKey', priorTencent);
+  if (
+    nextTencent.secretKey === MASKED_SECRET ||
+    nextTencent.secretKey === '' ||
+    nextTencent.secretKey === undefined
+  ) {
+    nextTencent.secretKey = priorSecret ?? '';
+  }
+  return {
+    ...incoming,
+    tencent: nextTencent,
+  };
 }
 
 /// notification 组：vapidPrivateKey + bark key + http headers 属于实例级机密

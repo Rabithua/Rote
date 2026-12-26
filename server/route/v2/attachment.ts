@@ -18,6 +18,7 @@ import { getAttachmentUploadPolicy } from '../../attachments/uploadPolicy';
 import type { User } from '../../drizzle/schema';
 import { requireStorageConfig } from '../../middleware/configCheck';
 import { authenticateJWT } from '../../middleware/jwtAuth';
+import { assertPublicNotePendingAttachmentsAllowed } from '../../moderation/service';
 import type { HonoContext, HonoVariables } from '../../types/hono';
 import {
   deleteAttachment,
@@ -25,7 +26,7 @@ import {
   updateAttachmentsSortOrder,
 } from '../../utils/dbMethods';
 import { MAX_BATCH_SIZE } from '../../utils/fileValidation';
-import { createResponse, isValidUUID } from '../../utils/main';
+import { createResponse, getClientIp, isValidUUID } from '../../utils/main';
 import { AttachmentPresignZod } from '../../utils/zod';
 import { uploadDerivedObject } from '../../resources/uploadProxy';
 import { RESOURCE_ERROR_CODES, ResourcePolicyError } from '../../resources/errors';
@@ -160,6 +161,14 @@ attachmentsRouter.post(
     ) {
       return c.json(createResponse(null, 'capability_required:attachment.video.upload'), 403);
     }
+    if (Array.isArray(input.attachments) && input.attachments.length > 0) {
+      await assertPublicNotePendingAttachmentsAllowed({
+        noteId: input.noteId,
+        pendingAttachments: input.attachments,
+        user,
+        ip: getClientIp(c),
+      });
+    }
     const result = await finalizeAttachmentBatch({
       input,
       scopes: ['video:upload'],
@@ -219,6 +228,14 @@ attachmentsRouter.post(
       !uploadPolicy.canUploadVideo
     ) {
       return c.json(createResponse(null, 'capability_required:attachment.video.upload'), 403);
+    }
+    if (noteId && Array.isArray(attachments) && attachments.length > 0) {
+      await assertPublicNotePendingAttachmentsAllowed({
+        noteId,
+        pendingAttachments: attachments,
+        user,
+        ip: getClientIp(c),
+      });
     }
     const result = reservationId
       ? await finalizeAttachmentReservation({

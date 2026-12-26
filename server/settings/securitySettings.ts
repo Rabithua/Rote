@@ -1,11 +1,18 @@
 import { SignJWT } from 'jose';
 import { isBuiltinLexiconCategory } from '../moderation/lexicon';
-import { maskOAuthSecretsForAdmin, maskPhoneVerificationSecretsForAdmin } from './adminSecrets';
+import {
+  maskContentModerationSecretsForAdmin,
+  maskOAuthSecretsForAdmin,
+  maskPhoneVerificationSecretsForAdmin,
+} from './adminSecrets';
 import type {
   BuiltinLexiconCategory,
+  ModerationFailurePolicy,
   SecurityConfig,
   SecuritySettings,
   SecuritySettingsUpdate,
+  TencentBlockSuggestion,
+  TencentContentModerationConfig,
 } from '../types/config';
 
 const signingKeys = ['jwtSecret', 'jwtRefreshSecret', 'sessionSecret'] as const;
@@ -56,6 +63,12 @@ export function readSecuritySettings(config: unknown): SecuritySettings {
   if (phoneVerification !== undefined && phoneVerification !== null) {
     settings.phoneVerification = phoneVerification as SecuritySettings['phoneVerification'];
   }
+  const contentModeration = maskContentModerationSecretsForAdmin(
+    settings.contentModeration as Record<string, any> | undefined | null
+  );
+  if (contentModeration !== undefined && contentModeration !== null) {
+    settings.contentModeration = contentModeration as SecuritySettings['contentModeration'];
+  }
   return settings;
 }
 
@@ -99,11 +112,14 @@ export function parseSecuritySettingsUpdate(value: unknown): SecuritySettingsUpd
       'checkPublicNotes',
       'checkProfile',
       'checkReactions',
+      'checkImages',
+      'tencent',
     ]);
     if (Object.keys(cm).some((key) => !allowedCmKeys.has(key))) return invalid();
     for (const flag of ['enabled', 'checkPublicNotes', 'checkProfile', 'checkReactions'] as const) {
       if (typeof cm[flag] !== 'boolean') return invalid();
     }
+    if (cm.checkImages !== undefined && typeof cm.checkImages !== 'boolean') return invalid();
     if (!Array.isArray(cm.blockWords) || cm.blockWords.length > 2000) return invalid();
     const normalizedWords: string[] = [];
     const seen = new Set<string>();
@@ -148,6 +164,99 @@ export function parseSecuritySettingsUpdate(value: unknown): SecuritySettingsUpd
       }
     }
 
+    let normalizedTencent: TencentContentModerationConfig | undefined;
+    if (Object.prototype.hasOwnProperty.call(cm, 'tencent')) {
+      const tencent = cm.tencent;
+      if (!isRecord(tencent)) return invalid();
+      const allowedTencentKeys = new Set([
+        'enabled',
+        'secretId',
+        'secretKey',
+        'region',
+        'tmsEndpoint',
+        'imsEndpoint',
+        'timeoutMs',
+        'blockSuggestion',
+        'failurePolicy',
+        'textBizType',
+        'imageBizType',
+      ]);
+      if (Object.keys(tencent).some((key) => !allowedTencentKeys.has(key))) return invalid();
+      if (typeof tencent.enabled !== 'boolean') return invalid();
+      for (const field of [
+        'secretId',
+        'secretKey',
+        'region',
+        'tmsEndpoint',
+        'imsEndpoint',
+        'textBizType',
+        'imageBizType',
+      ] as const) {
+        if (tencent[field] !== undefined) {
+          if (typeof tencent[field] !== 'string' || tencent[field].length > 256) return invalid();
+        }
+      }
+      for (const epField of ['tmsEndpoint', 'imsEndpoint'] as const) {
+        if (typeof tencent[epField] === 'string' && tencent[epField].trim()) {
+          try {
+            const parsedUrl = new URL(tencent[epField].trim());
+            if (parsedUrl.protocol !== 'https:') return invalid();
+          } catch {
+            return invalid();
+          }
+        }
+      }
+      if (
+        tencent.timeoutMs !== undefined &&
+        (typeof tencent.timeoutMs !== 'number' ||
+          !Number.isInteger(tencent.timeoutMs) ||
+          tencent.timeoutMs < 1000 ||
+          tencent.timeoutMs > 30_000)
+      ) {
+        return invalid();
+      }
+      if (
+        tencent.blockSuggestion !== undefined &&
+        tencent.blockSuggestion !== 'Block' &&
+        tencent.blockSuggestion !== 'Review'
+      ) {
+        return invalid();
+      }
+      if (
+        tencent.failurePolicy !== undefined &&
+        tencent.failurePolicy !== 'fail_open' &&
+        tencent.failurePolicy !== 'fail_closed'
+      ) {
+        return invalid();
+      }
+
+      normalizedTencent = {
+        enabled: tencent.enabled,
+        ...(typeof tencent.secretId === 'string' ? { secretId: tencent.secretId.trim() } : {}),
+        ...(typeof tencent.secretKey === 'string' ? { secretKey: tencent.secretKey.trim() } : {}),
+        ...(typeof tencent.region === 'string' ? { region: tencent.region.trim() } : {}),
+        ...(typeof tencent.tmsEndpoint === 'string'
+          ? { tmsEndpoint: tencent.tmsEndpoint.trim() }
+          : {}),
+        ...(typeof tencent.imsEndpoint === 'string'
+          ? { imsEndpoint: tencent.imsEndpoint.trim() }
+          : {}),
+        ...(typeof tencent.timeoutMs === 'number' ? { timeoutMs: tencent.timeoutMs } : {}),
+        ...(tencent.blockSuggestion !== undefined
+          ? { blockSuggestion: tencent.blockSuggestion as TencentBlockSuggestion }
+          : {}),
+        ...(tencent.failurePolicy !== undefined
+          ? { failurePolicy: tencent.failurePolicy as ModerationFailurePolicy }
+          : {}),
+        ...(typeof tencent.textBizType === 'string'
+          ? { textBizType: tencent.textBizType.trim() }
+          : {}),
+        ...(typeof tencent.imageBizType === 'string'
+          ? { imageBizType: tencent.imageBizType.trim() }
+          : {}),
+      };
+    }
+
     value.contentModeration = {
       enabled: cm.enabled,
       ...(normalizedBuiltinCategories !== undefined
@@ -158,6 +267,8 @@ export function parseSecuritySettingsUpdate(value: unknown): SecuritySettingsUpd
       checkPublicNotes: cm.checkPublicNotes,
       checkProfile: cm.checkProfile,
       checkReactions: cm.checkReactions,
+      ...(cm.checkImages !== undefined ? { checkImages: cm.checkImages } : {}),
+      ...(normalizedTencent !== undefined ? { tencent: normalizedTencent } : {}),
     };
   }
   if (

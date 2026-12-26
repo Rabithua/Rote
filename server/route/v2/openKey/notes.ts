@@ -56,6 +56,7 @@ async function createNoteFromBody(c: HonoContext) {
       content: input.content,
       tags: input.tags,
       articleId,
+      attachmentIds: input.attachmentIds,
       user: { id: openKey.userid },
       ip: getClientIp(c),
     });
@@ -187,6 +188,10 @@ router.put('/notes/:id', requireOpenKeyPerm('EDITROTE'), async (c: HonoContext) 
       content: input.content ?? existingNote.content,
       tags: input.tags ?? existingNote.tags,
       articleId: nextArticleId,
+      attachmentIds: input.attachmentIds,
+      noteId: id,
+      skipExistingNoteAttachments: existingNote.state === 'public',
+      previousContent: existingNote.content,
       user: { id: openKey.userid },
       ip: getClientIp(c),
     });

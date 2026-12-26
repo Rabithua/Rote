@@ -104,7 +104,24 @@ describe('phoneVerification helpers', () => {
     expect(params.get('Signature')).toBe(again.get('Signature'));
   });
 
-  it('prefers admin security config over env fallback and masks secrets cleanly', () => {
+  it('requires CN_COMPLIANCE_ENABLED=true and prefers admin security config over env fallback', () => {
+    const disabledByDefault = resolvePhoneVerificationConfig(
+      {
+        enabled: true,
+        mode: 'always',
+        accessKeyId: 'db-ak',
+        accessKeySecret: 'db-sk',
+        schemeCode: 'FC220000013680347',
+        signName: 'ExampleSign',
+        templateCode: '100001',
+      },
+      'jwt-fallback-secret',
+      {}
+    );
+    expect(disabledByDefault.enabled).toBe(false);
+    expect(disabledByDefault.carrierEnabled).toBe(false);
+    expect(disabledByDefault.smsEnabled).toBe(false);
+
     const resolved = resolvePhoneVerificationConfig(
       {
         enabled: true,
@@ -112,7 +129,7 @@ describe('phoneVerification helpers', () => {
         accessKeyId: 'db-ak',
         accessKeySecret: 'db-sk',
         schemeCode: 'FC220000013680347',
-        signName: '恒锐创岳',
+        signName: 'ExampleSign',
         templateCode: '100001',
         smsValidMinutes: 10,
         smsIntervalSeconds: 90,
@@ -120,6 +137,7 @@ describe('phoneVerification helpers', () => {
       },
       'jwt-fallback-secret',
       {
+        CN_COMPLIANCE_ENABLED: 'true',
         PHONE_VERIFICATION_ENABLED: 'false',
         ALIYUN_DYPNS_ACCESS_KEY_ID: 'env-ak',
         ALIYUN_DYPNS_ACCESS_KEY_SECRET: 'env-sk',
@@ -129,17 +147,20 @@ describe('phoneVerification helpers', () => {
     expect(resolved.mode).toBe('always');
     expect(resolved.accessKeyId).toBe('db-ak');
     expect(resolved.accessKeySecret).toBe('db-sk');
-    expect(resolved.signName).toBe('恒锐创岳');
+    expect(resolved.signName).toBe('ExampleSign');
     expect(resolved.codeLength).toBe(6);
     expect(resolved.tokenSecret).toBe('jwt-fallback-secret');
 
     const fallback = resolvePhoneVerificationConfig(undefined, 'jwt-fallback-secret', {
+      CN_COMPLIANCE_ENABLED: 'true',
       PHONE_VERIFICATION_ENABLED: 'true',
       ALIYUN_DYPNS_ACCESS_KEY_ID: 'env-ak',
       ALIYUN_DYPNS_ACCESS_KEY_SECRET: 'env-sk',
     });
     expect(fallback.enabled).toBe(true);
     expect(fallback.accessKeyId).toBe('env-ak');
+    expect(fallback.signName).toBe('');
+    expect(fallback.smsEnabled).toBe(false);
     expect(fallback.mode).toBe('cn_only');
 
     const parsed = parseSecuritySettingsUpdate({
@@ -149,7 +170,7 @@ describe('phoneVerification helpers', () => {
         accessKeyId: 'db-ak',
         accessKeySecret: '********',
         schemeCode: 'FC220000013680347',
-        signName: '恒创联众',
+        signName: 'ExampleSign',
         templateCode: '100001',
         smsValidMinutes: 5,
         smsIntervalSeconds: 60,

@@ -50,7 +50,7 @@ export function ReactionsPart({ rote, mutate, mutateSingle, isInView = true }: R
   });
   const anonymousPreReactions: readonly string[] =
     siteStatus?.frontendConfig?.anonymousPreReactions ?? defaultAnonymousPreReactions;
-  const allowCustomReactions = siteStatus?.frontendConfig?.allowCustomReactions === true;
+  const allowCustomReactions = siteStatus?.frontendConfig?.allowCustomReactions !== false;
   const pickerReactions = availablePreReactions(
     isAuthenticated,
     commonReactions,

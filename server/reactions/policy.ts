@@ -17,7 +17,7 @@ export function isAnonymousReactionAllowed(type: string): boolean {
 export function mayAddReaction(
   isAuthenticated: boolean,
   type: string,
-  allowCustomReactions = false
+  allowCustomReactions = true
 ): boolean {
   if (!isAuthenticated) {
     return isAnonymousReactionAllowed(type);
