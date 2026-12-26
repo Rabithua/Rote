@@ -1,4 +1,4 @@
-import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useProfile } from '@/state/profile';
 import {
   CAPABILITY_KEYS,
@@ -83,9 +83,9 @@ export default function PermissionsTab({ onSavingChange }: PermissionsTabProps) 
         </CardHeader>
       }
     >
-      <CardContent className="space-y-6">
+      <div className="divide-y">
         {!isSuperAdmin && (
-          <p className="text-muted-foreground text-sm">{t('readOnlyDescription')}</p>
+          <p className="text-muted-foreground px-6 py-4 text-sm">{t('readOnlyDescription')}</p>
         )}
         {isLoading ? (
           <div className="flex justify-center py-10">
@@ -96,8 +96,8 @@ export default function PermissionsTab({ onSavingChange }: PermissionsTabProps) 
             const policy = data?.find((entry) => entry.role === role);
             const pendingForRole = pending?.role === role ? pending : null;
             return (
-              <section key={role} className="border">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
+              <section key={role}>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b px-6 py-4">
                   <div>
                     <h3 className="font-semibold">{t(`roles.${role}.label`)}</h3>
                     <p className="text-muted-foreground text-sm">
@@ -108,11 +108,12 @@ export default function PermissionsTab({ onSavingChange }: PermissionsTabProps) 
                     {pendingForRole && t('saving')}
                   </span>
                 </div>
-                <div className="px-4">
+                <div>
                   {policy &&
                     CAPABILITY_KEYS.map((capability) => (
                       <PermissionSettingRow
                         key={capability}
+                        className="px-6"
                         capability={capability}
                         value={
                           pendingForRole?.capability === capability
@@ -130,7 +131,7 @@ export default function PermissionsTab({ onSavingChange }: PermissionsTabProps) 
             );
           })
         )}
-      </CardContent>
+      </div>
     </AdminSettingsPanel>
   );
 }

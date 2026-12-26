@@ -1,4 +1,3 @@
-import Divider from '@/components/ui/divider';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ChevronDown, SlidersHorizontal } from 'lucide-react';
@@ -33,16 +32,15 @@ export default function AIConfigAdvancedSettings({
   const { t } = useTranslation('translation', { keyPrefix: 'pages.admin' });
 
   return (
-    <details className="group rounded-md border">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
+    <details className="group">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-6 py-4">
         <div className="flex items-center gap-2">
           <SlidersHorizontal className="size-4" />
           <span className="font-medium">{t('ai.advancedSettings')}</span>
         </div>
         <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
       </summary>
-      <Divider />
-      <div className="space-y-5 p-4">
+      <div className="space-y-5 border-t px-6 py-5">
         <div className="grid gap-3 md:grid-cols-4">
           <div className="space-y-2">
             <Label>{t('ai.chunkSize')}</Label>

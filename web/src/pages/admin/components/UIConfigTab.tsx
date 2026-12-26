@@ -52,7 +52,7 @@ export default function UIConfigTab({ onDirtyChange, onSavingChange, ...props }:
         </CardHeader>
       }
     >
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-4 py-6">
         {(['allowRegistration', 'allowUploadFile'] as const).map((field) => (
           <div key={field} className="flex items-center justify-between gap-4">
             <div className="space-y-0.5">

@@ -35,7 +35,7 @@ export default function ModerationTencentSection({
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   return (
-    <div className="bg-muted/20 space-y-4 rounded-lg border p-4">
+    <div className="space-y-4">
       <div className="flex items-center justify-between gap-4">
         <div className="space-y-1">
           <Label className="flex flex-wrap items-center gap-2 text-sm font-semibold">
@@ -159,7 +159,7 @@ export default function ModerationTencentSection({
         </button>
 
         {showAdvanced && (
-          <div className="bg-background grid grid-cols-1 gap-3 rounded-md border p-3 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 border-t pt-3 md:grid-cols-2">
             <div className="space-y-1.5">
               <Label className="text-xs">{t('tencent.textBizType')}</Label>
               <Input

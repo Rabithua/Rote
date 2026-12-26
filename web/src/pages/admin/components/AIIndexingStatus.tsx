@@ -87,7 +87,7 @@ function ReadinessRow({ label, ready }: { label: string; ready: boolean }) {
 
 function QueueMetric({ label, tone, value }: { label: string; tone: StatusTone; value: number }) {
   return (
-    <div className="bg-background rounded-md border px-3 py-2">
+    <div className="px-3 py-2.5">
       <div className="flex items-center gap-2">
         <span className={`size-1.5 rounded-full ${statusDotClasses[tone]}`} aria-hidden="true" />
         <span className="text-muted-foreground text-xs">{label}</span>
@@ -190,13 +190,14 @@ export default function AIIndexingStatus({
   }
 
   return (
-    <section className="grid gap-3 lg:grid-cols-2" aria-live="polite">
-      <div className="bg-muted/10 rounded-md border p-4">
+    <section
+      className="grid divide-y border-y lg:grid-cols-2 lg:divide-x lg:divide-y-0"
+      aria-live="polite"
+    >
+      <div className="py-4 lg:pr-6">
         <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="bg-background flex size-9 shrink-0 items-center justify-center rounded-md border">
-              <Database className="size-4" />
-            </div>
+          <div className="flex min-w-0 items-start gap-2.5">
+            <Database className="text-muted-foreground mt-0.5 size-4 shrink-0" />
             <div className="min-w-0">
               <h3 className="text-sm font-medium">{t('vectorService')}</h3>
               <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
@@ -222,13 +223,13 @@ export default function AIIndexingStatus({
           </p>
         )}
         {vectorStatus ? (
-          <div className="mt-4 divide-y rounded-md border px-3 py-2">
+          <div className="mt-4 divide-y border-y py-1">
             <ReadinessRow label={t('extensionAvailable')} ready={vectorStatus.available} />
             <ReadinessRow label={t('extensionInstalled')} ready={vectorStatus.installed} />
             <ReadinessRow label={t('vectorIndex')} ready={Boolean(vectorStatus.indexName)} />
           </div>
         ) : (
-          <div className="bg-background text-muted-foreground mt-4 flex items-center gap-2 rounded-md border px-3 py-4 text-xs">
+          <div className="text-muted-foreground mt-4 flex items-center gap-2 border-y py-4 text-xs">
             <LoaderCircle className="size-4 animate-spin" />
             {t('checking')}
           </div>
@@ -245,19 +246,17 @@ export default function AIIndexingStatus({
         {vectorStatus?.indexName && (
           <div className="mt-3 min-w-0">
             <p className="text-muted-foreground text-xs">{t('indexName')}</p>
-            <code className="bg-background mt-1 block overflow-x-auto rounded-md border px-2.5 py-2 text-xs">
+            <code className="bg-muted/40 mt-1 block overflow-x-auto border px-2.5 py-2 text-xs">
               {vectorStatus.indexName}
             </code>
           </div>
         )}
       </div>
 
-      <div className="bg-muted/10 rounded-md border p-4">
+      <div className="py-4 lg:pl-6">
         <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="bg-background flex size-9 shrink-0 items-center justify-center rounded-md border">
-              {queueSummary.icon}
-            </div>
+          <div className="flex min-w-0 items-start gap-2.5">
+            <div className="text-muted-foreground mt-0.5 shrink-0">{queueSummary.icon}</div>
             <div className="min-w-0">
               <h3 className="text-sm font-medium">{t('queue')}</h3>
               <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
@@ -268,7 +267,7 @@ export default function AIIndexingStatus({
           <StatusBadge tone={queueSummary.tone}>{queueSummary.label}</StatusBadge>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2">
+        <div className="mt-4 grid grid-cols-2 divide-x divide-y border">
           <QueueMetric label={t('pending')} value={stats.pending} tone="warning" />
           <QueueMetric label={t('running')} value={stats.running} tone="info" />
           <QueueMetric label={t('succeeded')} value={stats.succeeded} tone="success" />

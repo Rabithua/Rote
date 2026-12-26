@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button';
-import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -129,8 +129,8 @@ export default function PhoneVerificationTab({
   };
 
   const fieldsContent = (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="divide-y">
+      <div className="flex items-center justify-between gap-4 px-6 py-4">
         <div className="space-y-0.5">
           <Label>{t('phoneVerification.enabled')}</Label>
           <p className="text-muted-foreground text-sm">{t('phoneVerification.enabledDesc')}</p>
@@ -141,7 +141,7 @@ export default function PhoneVerificationTab({
         />
       </div>
 
-      <div className="space-y-4 rounded-lg border p-4">
+      <div className="space-y-4 px-6 py-5">
         <div className="space-y-2">
           <Label>{t('phoneVerification.mode')}</Label>
           <Select
@@ -268,20 +268,22 @@ export default function PhoneVerificationTab({
 
   if (embedded) {
     return (
-      <div className="space-y-4">
+      <div className="divide-y">
         {fieldsContent}
-        {saveError && (
-          <p role="alert" className="text-destructive text-sm">
-            {saveError}
-          </p>
-        )}
-        <Button
-          onClick={handleSave}
-          disabled={isSaving || !hasUnsavedChanges}
-          className="w-full sm:w-auto"
-        >
-          {isSaving ? t('saving') : t('save')}
-        </Button>
+        <div className="space-y-3 px-6 py-5">
+          {saveError && (
+            <p role="alert" className="text-destructive text-sm">
+              {saveError}
+            </p>
+          )}
+          <Button
+            onClick={handleSave}
+            disabled={isSaving || !hasUnsavedChanges}
+            className="w-full sm:w-auto"
+          >
+            {isSaving ? t('saving') : t('save')}
+          </Button>
+        </div>
       </div>
     );
   }
@@ -302,7 +304,7 @@ export default function PhoneVerificationTab({
         </Button>
       }
     >
-      <CardContent>{fieldsContent}</CardContent>
+      {fieldsContent}
     </AdminSettingsPanel>
   );
 }

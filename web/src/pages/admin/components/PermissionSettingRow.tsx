@@ -21,6 +21,7 @@ type PermissionSettingRowProps = {
   onChange: (value: CapabilityEffect | CapabilityOverride) => void;
   disabled?: boolean;
   effective?: EffectiveCapability;
+  className?: string;
 };
 
 export default function PermissionSettingRow({
@@ -30,11 +31,14 @@ export default function PermissionSettingRow({
   onChange,
   disabled = false,
   effective,
+  className = '',
 }: PermissionSettingRowProps) {
   const { t } = useTranslation('translation', { keyPrefix: 'pages.admin.permissions' });
 
   return (
-    <div className="flex flex-col gap-3 border-b py-4 last:border-b-0 sm:flex-row sm:items-center sm:justify-between">
+    <div
+      className={`flex flex-col gap-3 border-b py-4 last:border-b-0 sm:flex-row sm:items-center sm:justify-between ${className}`}
+    >
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium">{t(`capabilities.${capability}.label`)}</span>

@@ -47,29 +47,33 @@ export default function AdminSettingsPanel({
       data-slot="admin-settings-panel"
       className="bg-card text-card-foreground flex h-full min-h-0 flex-col"
     >
-      <div className="shrink-0 border-b pb-4">{header}</div>
       <div
         id="admin-settings-scroll"
         data-slot="admin-settings-body"
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-6"
+        className="bg-pattern flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain"
       >
-        {children}
-      </div>
-      {hasActions && (
-        <div
-          ref={actionsRef}
-          data-slot="admin-settings-actions"
-          className="bg-background shrink-0 space-y-3 border-t p-4 sm:px-6"
-        >
-          {isDirty && <p className="text-muted-foreground text-sm">{t('status')}</p>}
-          {saveError && (
-            <p role="alert" className="text-destructive text-sm">
-              {saveError}
-            </p>
-          )}
-          {actions}
+        <div className="bg-card/95 sticky top-0 z-10 shrink-0 border-b pb-4 backdrop-blur-sm">
+          {header}
         </div>
-      )}
+        <div className="flex flex-1 flex-col sm:px-6">
+          <div className="bg-card flex-1 sm:border-x">{children}</div>
+        </div>
+        {hasActions && (
+          <div
+            ref={actionsRef}
+            data-slot="admin-settings-actions"
+            className="bg-background/95 sticky bottom-0 z-10 shrink-0 space-y-3 border-t p-4 backdrop-blur-sm sm:px-6"
+          >
+            {isDirty && <p className="text-muted-foreground text-sm">{t('status')}</p>}
+            {saveError && (
+              <p role="alert" className="text-destructive text-sm">
+                {saveError}
+              </p>
+            )}
+            {actions}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

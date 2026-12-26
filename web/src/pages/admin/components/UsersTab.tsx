@@ -1,7 +1,7 @@
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -10,7 +10,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import Divider from '@/components/ui/divider';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -45,6 +44,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import useSWR from 'swr';
+import AdminSettingsPanel from '../settings/AdminSettingsPanel';
 import UserPermissionsDialog from './UserPermissionsDialog';
 
 interface User {
@@ -200,15 +200,17 @@ export default function UsersTab({ onSavingChange }: UsersTabProps) {
   };
 
   return (
-    <Card className="rounded-none border-none shadow-none">
-      <CardHeader className="pb-0">
-        <CardTitle>{t('title')}</CardTitle>
-        <CardDescription>{t('description')}</CardDescription>
-      </CardHeader>
-      <Divider />
-      <CardContent className="space-y-4">
+    <AdminSettingsPanel
+      header={
+        <CardHeader className="pb-0">
+          <CardTitle>{t('title')}</CardTitle>
+          <CardDescription>{t('description')}</CardDescription>
+        </CardHeader>
+      }
+    >
+      <div className="divide-y">
         {/* 搜索栏 */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 px-6 py-4">
           <div className="relative flex-1">
             <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
             <Input
@@ -232,7 +234,7 @@ export default function UsersTab({ onSavingChange }: UsersTabProps) {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <Table className="min-w-[1100px]">
+              <Table className="min-w-[1100px] [&_td:first-child]:pl-6 [&_td:last-child]:pr-6 [&_th:first-child]:pl-6 [&_th:last-child]:pr-6">
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t('table.avatar')}</TableHead>
@@ -375,7 +377,7 @@ export default function UsersTab({ onSavingChange }: UsersTabProps) {
 
             {/* 分页 */}
             {data.pagination.pages > 1 && (
-              <div className="mt-4 flex items-center justify-between">
+              <div className="flex items-center justify-between px-6 py-4">
                 <div className="text-muted-foreground text-sm">
                   {t('pagination.showing', {
                     start: (data.pagination.page - 1) * data.pagination.limit + 1,
@@ -408,7 +410,7 @@ export default function UsersTab({ onSavingChange }: UsersTabProps) {
             )}
           </>
         )}
-      </CardContent>
+      </div>
 
       {/* 删除确认对话框 */}
       <Dialog open={!!deleteUserId} onOpenChange={(open) => !open && setDeleteUserId(null)}>
@@ -434,6 +436,6 @@ export default function UsersTab({ onSavingChange }: UsersTabProps) {
         canManage={isSuperAdmin}
         onSavingChange={onSavingChange}
       />
-    </Card>
+    </AdminSettingsPanel>
   );
 }

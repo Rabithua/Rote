@@ -24,9 +24,9 @@ export default function AiUsageRanking({
     <Link
       to="/admin/ai-usage"
       aria-label={t('aiUsage.viewDetails')}
-      className="group focus-visible:ring-ring flex h-full flex-col space-y-3 rounded-md outline-none focus-visible:ring-2"
+      className="group focus-visible:ring-ring flex h-full flex-col outline-none focus-visible:ring-2"
     >
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 border-b px-6 py-3">
         <Brain className="size-4 shrink-0" />
         <h3 className="flex-1 font-medium">{t('tables.topTokenUsage')}</h3>
         <span className="text-muted-foreground group-hover:text-foreground flex items-center gap-1 text-xs">
@@ -34,8 +34,8 @@ export default function AiUsageRanking({
           <ArrowUpRight className="size-3 shrink-0" />
         </span>
       </div>
-      <div className="group-hover:bg-muted/20 h-[260px] overflow-auto rounded-md border transition-colors">
-        <Table className="text-xs [&_td]:px-3 [&_td]:py-2 [&_th]:h-9 [&_th]:px-3">
+      <div className="group-hover:bg-muted/20 h-[260px] overflow-auto transition-colors">
+        <Table className="text-xs [&_td]:px-6 [&_td]:py-2.5 [&_th]:h-9 [&_th]:px-6">
           <TableHeader>
             <TableRow>
               <TableHead>{t('table.username')}</TableHead>

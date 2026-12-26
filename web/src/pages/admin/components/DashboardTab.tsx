@@ -1,8 +1,7 @@
 import AiUsageRanking from '../aiUsage/AiUsageRanking';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import Divider from '@/components/ui/divider';
+import { CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Table,
   TableBody,
@@ -16,6 +15,7 @@ import { formatBytes } from '@/utils/main';
 import { Activity, AlertTriangle, HardDrive, Loader, ServerCrash } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import useSWR from 'swr';
+import AdminSettingsPanel from '../settings/AdminSettingsPanel';
 import type { DashboardStats } from '../types';
 
 function MetricBlock({
@@ -26,9 +26,9 @@ function MetricBlock({
   value: string | number | React.ReactNode;
 }) {
   return (
-    <div className="bg-muted/20 rounded-md border px-3 py-2">
+    <div className="px-6 py-4">
       <p className="text-muted-foreground text-xs">{label}</p>
-      <div className="mt-1 truncate text-sm font-medium">{value}</div>
+      <div className="mt-1 truncate text-base font-semibold tabular-nums">{value}</div>
     </div>
   );
 }
@@ -44,20 +44,22 @@ export default function DashboardTab() {
     }
   );
 
+  const header = (
+    <CardHeader className="pb-0">
+      <CardTitle>{t('title', 'Data Dashboard')}</CardTitle>
+      <CardDescription>
+        {t('description', 'Overview of platform statistics and anomaly detection')}
+      </CardDescription>
+    </CardHeader>
+  );
+
   if (isLoading) {
     return (
-      <Card className="rounded-none border-none shadow-none">
-        <CardHeader className="pb-0">
-          <CardTitle>{t('title', 'Data Dashboard')}</CardTitle>
-          <CardDescription>
-            {t('description', 'Overview of platform statistics and anomaly detection')}
-          </CardDescription>
-        </CardHeader>
-        <Divider />
-        <CardContent className="flex items-center justify-center py-12">
+      <AdminSettingsPanel header={header}>
+        <div className="flex items-center justify-center py-12">
           <Loader className="text-muted-foreground size-8 animate-spin" />
-        </CardContent>
-      </Card>
+        </div>
+      </AdminSettingsPanel>
     );
   }
 
@@ -67,16 +69,9 @@ export default function DashboardTab() {
     data;
 
   return (
-    <Card className="rounded-none border-none shadow-none">
-      <CardHeader className="pb-0">
-        <CardTitle>{t('title', 'Data Dashboard')}</CardTitle>
-        <CardDescription>
-          {t('description', 'Overview of platform statistics and anomaly detection')}
-        </CardDescription>
-      </CardHeader>
-      <Divider />
-      <CardContent className="space-y-6">
-        <section className="grid gap-3 md:grid-cols-4">
+    <AdminSettingsPanel header={header}>
+      <div className="divide-y">
+        <section className="grid grid-cols-2 divide-y md:grid-cols-4 md:divide-x md:divide-y-0">
           <MetricBlock
             label={t('stats.users', 'Total Users')}
             value={globalStats.users.toLocaleString()}
@@ -104,16 +99,16 @@ export default function DashboardTab() {
           />
         </section>
 
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid divide-y xl:grid-cols-2 xl:divide-x xl:divide-y-0">
           {/* Top Note Creators */}
-          <section className="flex h-full flex-col space-y-3">
-            <div className="flex items-center gap-2">
+          <section className="flex h-full flex-col">
+            <div className="flex items-center gap-2 border-b px-6 py-3">
               <Activity className="size-4" />
               <h3 className="font-medium">{t('tables.topCreators', 'Top Content Creators')}</h3>
             </div>
 
-            <div className="h-[260px] overflow-auto rounded-md border">
-              <Table className="text-xs [&_td]:px-3 [&_td]:py-2 [&_th]:h-9 [&_th]:px-3">
+            <div className="h-[260px] overflow-auto">
+              <Table className="text-xs [&_td]:px-6 [&_td]:py-2.5 [&_th]:h-9 [&_th]:px-6">
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t('table.username', 'Username')}</TableHead>
@@ -163,14 +158,14 @@ export default function DashboardTab() {
           </section>
 
           {/* Top API Users */}
-          <section className="flex h-full flex-col space-y-3">
-            <div className="flex items-center gap-2">
+          <section className="flex h-full flex-col">
+            <div className="flex items-center gap-2 border-b px-6 py-3">
               <ServerCrash className="size-4" />
               <h3 className="font-medium">{t('tables.topApi', 'High API Usage (7 days)')}</h3>
             </div>
 
-            <div className="h-[260px] overflow-auto rounded-md border">
-              <Table className="text-xs [&_td]:px-3 [&_td]:py-2 [&_th]:h-9 [&_th]:px-3">
+            <div className="h-[260px] overflow-auto">
+              <Table className="text-xs [&_td]:px-6 [&_td]:py-2.5 [&_th]:h-9 [&_th]:px-6">
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t('table.username', 'Username')}</TableHead>
@@ -214,16 +209,18 @@ export default function DashboardTab() {
               </Table>
             </div>
           </section>
+        </div>
 
+        <div className="grid divide-y xl:grid-cols-2 xl:divide-x xl:divide-y-0">
           {/* Top Storage Users */}
-          <section className="flex h-full flex-col space-y-3">
-            <div className="flex items-center gap-2">
+          <section className="flex h-full flex-col">
+            <div className="flex items-center gap-2 border-b px-6 py-3">
               <HardDrive className="size-4" />
               <h3 className="font-medium">{t('tables.topStorage', 'Top Storage Usage')}</h3>
             </div>
 
-            <div className="h-[260px] overflow-auto rounded-md border">
-              <Table className="text-xs [&_td]:px-3 [&_td]:py-2 [&_th]:h-9 [&_th]:px-3">
+            <div className="h-[260px] overflow-auto">
+              <Table className="text-xs [&_td]:px-6 [&_td]:py-2.5 [&_th]:h-9 [&_th]:px-6">
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t('table.username', 'Username')}</TableHead>
@@ -265,7 +262,7 @@ export default function DashboardTab() {
           </section>
           <AiUsageRanking users={topUsersByTokenUsage} />
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </AdminSettingsPanel>
   );
 }
