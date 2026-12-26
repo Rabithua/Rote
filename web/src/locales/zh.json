@@ -1627,7 +1627,7 @@
       },
       "moderation": {
         "title": "内容安全与合规审计",
-        "description": "接入阿里云内容安全增强版（文本、图片及大模型输入输出护栏），并支持可选本地补充规则；仅校验公开内容、用户资料与 AI 对话（私密笔记不受拦截）。",
+        "description": "接入腾讯云内容安全（TMS 文本 + IMS 图片）与可选本地补充规则，仅校验公开笔记、用户资料、自定义 Reaction 与公开图片（私密笔记与 AI 对话不受拦截）。",
         "activeWordsBadge": "生效词条：{{count}}",
         "todayBlockedBadge": "今日拦截：{{count}}",
         "totalBlockedBadge": "累计拦截：{{count}}",
@@ -1667,7 +1667,7 @@
         "saveSuccess": "内容安全配置已保存并立即生效",
         "saveFailed": "保存失败：{{error}}",
         "testTitle": "敏感词规则在线测试",
-        "testDesc": "实时验证阿里云内容安全增强版与本地规则的拦截效果（不会写入正式审计日志）。",
+        "testDesc": "实时验证腾讯云内容安全与本地规则的拦截效果（不会写入正式审计日志）。",
         "testPlaceholder": "例如：这是一条包含 违禁测试词 或 枪支弹药 的公开笔记",
         "testEmptyWarning": "请先输入要测试的文本",
         "testButton": "测试检测",
