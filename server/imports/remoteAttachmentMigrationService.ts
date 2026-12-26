@@ -362,7 +362,13 @@ async function migrateAsset({
       },
     });
     // pipeline forwards source errors to the limiter and destroys the source if the limiter fails
-    const body = pipeline(Readable.fromWeb(response.body as never), limiter, () => undefined);
+    // Readable.from consumes the web stream lazily; Readable.fromWeb can lose
+    // source errors that arrive before the consumer attaches in Bun.
+    const body = pipeline(
+      Readable.from(response.body as unknown as AsyncIterable<Uint8Array>),
+      limiter,
+      () => undefined
+    );
     await dependencies.storeObjectStream(key, body, contentType).catch((error) => {
       if (error instanceof RemoteAttachmentMigrationError) throw error;
       throw new RemoteAttachmentMigrationError('remote_attachment_storage_unavailable', 503);
