@@ -295,5 +295,23 @@ describe('content moderation & reaction policy', () => {
         },
       })
     ).toThrow('security_settings_invalid');
+
+    const parsedAiChat = parseSecuritySettingsUpdate({
+      contentModeration: {
+        enabled: true,
+        blockWords: [],
+        checkPublicNotes: true,
+        checkProfile: true,
+        checkReactions: true,
+        checkImages: true,
+        checkAiChat: false,
+      },
+    });
+    expect(parsedAiChat.contentModeration?.checkAiChat).toBe(false);
+    expect(resolveContentModerationConfig(null).checkAiChat).toBe(true);
+    expect(
+      resolveContentModerationConfig({ contentModeration: parsedAiChat.contentModeration })
+        .checkAiChat
+    ).toBe(false);
   });
 });

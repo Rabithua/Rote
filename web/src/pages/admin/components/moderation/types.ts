@@ -5,7 +5,7 @@ import type {
   TencentContentModerationSettings,
 } from '../../types';
 
-export type ModerationScene = 'public_note' | 'profile' | 'reaction' | 'image';
+export type ModerationScene = 'public_note' | 'profile' | 'reaction' | 'image' | 'ai_input';
 
 export interface ModerationLogItem {
   id: string;
@@ -49,6 +49,7 @@ export interface ModerationSnapshot {
   checkProfile: boolean;
   checkReactions: boolean;
   checkImages: boolean;
+  checkAiChat: boolean;
   tencent: NormalizedTencentSnapshot;
 }
 
@@ -149,6 +150,7 @@ export function normalizeSnapshot(
     checkProfile: source?.checkProfile ?? true,
     checkReactions: source?.checkReactions ?? true,
     checkImages: source?.checkImages ?? true,
+    checkAiChat: source?.checkAiChat ?? true,
     tencent: normalizeTencentSnapshot(source?.tencent),
   };
 }
@@ -189,6 +191,7 @@ export function snapshotsEqual(a: ModerationSnapshot, b: ModerationSnapshot): bo
     a.checkProfile === b.checkProfile &&
     a.checkReactions === b.checkReactions &&
     a.checkImages === b.checkImages &&
+    a.checkAiChat === b.checkAiChat &&
     tencentSnapshotsEqual(a.tencent, b.tencent) &&
     a.blockWords.length === b.blockWords.length &&
     a.blockWords.every((item, idx) => item === b.blockWords[idx]) &&

@@ -250,6 +250,16 @@ export async function assertContentAllowed(params: {
   if (params.scene === 'public_note' && !config.checkPublicNotes) return;
   if (params.scene === 'profile' && !config.checkProfile) return;
   if (params.scene === 'reaction' && !config.checkReactions) return;
+  if (params.scene === 'ai_input' && !config.checkAiChat) return;
+
+  const blockedMessage =
+    params.scene === 'ai_input'
+      ? '提问内容未通过安全审核，请调整表述后重试'
+      : '内容未通过安全审核，暂不支持公开发布或保存';
+  const localBlockedMessage =
+    params.scene === 'ai_input'
+      ? '提问内容包含敏感词，请调整表述后重试'
+      : '内容包含敏感词，暂不支持公开发布或保存';
 
   const nonEmptyTexts = params.texts
     .map((item) => item?.trim())
@@ -273,7 +283,7 @@ export async function assertContentAllowed(params: {
       });
 
       throw new HTTPException(400, {
-        message: '内容包含敏感词，暂不支持公开发布或保存',
+        message: localBlockedMessage,
       });
     }
   }
@@ -304,7 +314,7 @@ export async function assertContentAllowed(params: {
             ip: params.ip ?? null,
           });
           throw new HTTPException(400, {
-            message: '内容未通过安全审核，暂不支持公开发布或保存',
+            message: blockedMessage,
           });
         }
       })()
@@ -325,6 +335,19 @@ export async function assertContentAllowed(params: {
   if (tasks.length > 0) {
     await Promise.all(tasks);
   }
+}
+
+export async function assertAiInputAllowed(params: {
+  message: string;
+  user?: ModerationUserContext;
+  ip?: string | null;
+}) {
+  await assertContentAllowed({
+    scene: 'ai_input',
+    texts: [params.message],
+    user: params.user,
+    ip: params.ip,
+  });
 }
 
 async function fetchOwnedArticleContent(

@@ -1414,7 +1414,7 @@ export const contentModerationLogs = pgTable(
     username: varchar('username', { length: 120 }),
     ip: varchar('ip', { length: 128 }),
     scene: varchar('scene', { length: 40 })
-      .$type<'public_note' | 'profile' | 'reaction' | 'image'>()
+      .$type<'public_note' | 'profile' | 'reaction' | 'image' | 'ai_input'>()
       .notNull(),
     matchedWord: varchar('matchedWord', { length: 120 }).notNull(),
     excerpt: varchar('excerpt', { length: 240 }).notNull().default(''),

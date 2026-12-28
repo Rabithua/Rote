@@ -13,7 +13,7 @@ import {
   type ResolvedTencentModerationConfig,
 } from './tencentModeration';
 
-export type ModerationScene = 'public_note' | 'profile' | 'reaction' | 'image';
+export type ModerationScene = 'public_note' | 'profile' | 'reaction' | 'image' | 'ai_input';
 export type ModerationCategory = 'custom' | 'tencent';
 
 export interface ResolvedContentModerationConfig {
@@ -24,6 +24,7 @@ export interface ResolvedContentModerationConfig {
   checkProfile: boolean;
   checkReactions: boolean;
   checkImages: boolean;
+  checkAiChat: boolean;
   tencent: ResolvedTencentModerationConfig;
 }
 
@@ -62,6 +63,7 @@ export const DEFAULT_CONTENT_MODERATION_CONFIG: ResolvedContentModerationConfig 
   checkProfile: true,
   checkReactions: true,
   checkImages: true,
+  checkAiChat: true,
   tencent: { ...DEFAULT_TENCENT_MODERATION_CONFIG },
 };
 
@@ -204,6 +206,7 @@ export function resolveContentModerationConfig(
     checkProfile: configured.checkProfile ?? true,
     checkReactions: configured.checkReactions ?? true,
     checkImages: configured.checkImages ?? true,
+    checkAiChat: configured.checkAiChat ?? true,
     tencent,
   };
 }

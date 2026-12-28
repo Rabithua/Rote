@@ -110,6 +110,7 @@ export function parseSecuritySettingsUpdate(value: unknown): SecuritySettingsUpd
       'checkProfile',
       'checkReactions',
       'checkImages',
+      'checkAiChat',
       'tencent',
     ]);
     if (Object.keys(cm).some((key) => !allowedCmKeys.has(key))) return invalid();
@@ -117,6 +118,7 @@ export function parseSecuritySettingsUpdate(value: unknown): SecuritySettingsUpd
       if (typeof cm[flag] !== 'boolean') return invalid();
     }
     if (cm.checkImages !== undefined && typeof cm.checkImages !== 'boolean') return invalid();
+    if (cm.checkAiChat !== undefined && typeof cm.checkAiChat !== 'boolean') return invalid();
     if (!Array.isArray(cm.blockWords) || cm.blockWords.length > 2000) return invalid();
     const normalizedWords: string[] = [];
     const seen = new Set<string>();
@@ -251,6 +253,7 @@ export function parseSecuritySettingsUpdate(value: unknown): SecuritySettingsUpd
       checkProfile: cm.checkProfile,
       checkReactions: cm.checkReactions,
       ...(cm.checkImages !== undefined ? { checkImages: cm.checkImages } : {}),
+      ...(cm.checkAiChat !== undefined ? { checkAiChat: cm.checkAiChat } : {}),
       ...(normalizedTencent !== undefined ? { tencent: normalizedTencent } : {}),
     };
   }

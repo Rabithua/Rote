@@ -121,6 +121,7 @@ export interface ContentModerationSettings {
   checkProfile: boolean;
   checkReactions: boolean;
   checkImages?: boolean;
+  checkAiChat?: boolean;
   tencent?: TencentContentModerationSettings;
 }
 

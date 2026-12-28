@@ -34,6 +34,7 @@ const mockLogsPayload = {
     checkProfile: true,
     checkReactions: true,
     checkImages: true,
+    checkAiChat: true,
     tencent: {
       enabled: false,
       secretId: '',
@@ -145,6 +146,7 @@ describe('ModerationTab', () => {
             checkProfile: true,
             checkReactions: true,
             checkImages: true,
+            checkAiChat: true,
             tencent: {
               enabled: false,
               secretId: '',

@@ -79,6 +79,7 @@ export interface ContentModerationConfig {
   checkProfile: boolean;
   checkReactions: boolean;
   checkImages?: boolean;
+  checkAiChat?: boolean;
   tencent?: TencentContentModerationConfig;
 }
 

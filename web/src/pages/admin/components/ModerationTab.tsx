@@ -62,6 +62,7 @@ export default function ModerationTab({
   const [checkProfile, setCheckProfile] = useState(true);
   const [checkReactions, setCheckReactions] = useState(true);
   const [checkImages, setCheckImages] = useState(true);
+  const [checkAiChat, setCheckAiChat] = useState(true);
   const [tencent, setTencent] = useState<NormalizedTencentSnapshot>(DEFAULT_TENCENT_CONFIG);
 
   const [wordsText, setWordsText] = useState('');
@@ -80,6 +81,7 @@ export default function ModerationTab({
       checkProfile,
       checkReactions,
       checkImages,
+      checkAiChat,
       tencent: normalizeTencentSnapshot(tencent),
     }),
     [
@@ -90,6 +92,7 @@ export default function ModerationTab({
       checkProfile,
       checkReactions,
       checkImages,
+      checkAiChat,
       tencent,
     ]
   );
@@ -105,6 +108,7 @@ export default function ModerationTab({
     setCheckProfile(snapshot.checkProfile);
     setCheckReactions(snapshot.checkReactions);
     setCheckImages(snapshot.checkImages);
+    setCheckAiChat(snapshot.checkAiChat);
     setTencent(snapshot.tencent);
     setWordsText(snapshot.blockWords.join('\n'));
     setAllowWordsText(snapshot.allowWords.join('\n'));
@@ -149,6 +153,7 @@ export default function ModerationTab({
         checkProfile,
         checkReactions,
         checkImages,
+        checkAiChat,
         tencent: normalizeTencentSnapshot(tencent),
       };
       await put('/admin/settings', {
@@ -225,7 +230,7 @@ export default function ModerationTab({
           <Label className="text-sm">{t('sceneProfile')}</Label>
           <Switch checked={checkProfile} onCheckedChange={setCheckProfile} disabled={!enabled} />
         </div>
-        <div className="flex items-center justify-between gap-3 px-6 py-3.5 sm:border-r">
+        <div className="flex items-center justify-between gap-3 px-6 py-3.5 sm:border-r sm:border-b">
           <Label className="text-sm">{t('sceneReactions')}</Label>
           <Switch
             checked={checkReactions}
@@ -233,9 +238,13 @@ export default function ModerationTab({
             disabled={!enabled}
           />
         </div>
-        <div className="flex items-center justify-between gap-3 px-6 py-3.5">
+        <div className="flex items-center justify-between gap-3 px-6 py-3.5 sm:border-b">
           <Label className="text-sm">{t('sceneImages')}</Label>
           <Switch checked={checkImages} onCheckedChange={setCheckImages} disabled={!enabled} />
+        </div>
+        <div className="flex items-center justify-between gap-3 px-6 py-3.5 sm:col-span-2">
+          <Label className="text-sm">{t('sceneAiChat')}</Label>
+          <Switch checked={checkAiChat} onCheckedChange={setCheckAiChat} disabled={!enabled} />
         </div>
       </div>
 

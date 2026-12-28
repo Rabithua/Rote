@@ -1673,7 +1673,8 @@
           "public_note": "Public Note",
           "profile": "Profile",
           "reaction": "Reaction",
-          "image": "Image"
+          "image": "Image",
+          "ai_input": "AI Chat"
         },
         "sceneImages": "Public images & avatars/covers",
         "testImagePlaceholder": "Enter a publicly accessible image URL, e.g. https://example.com/demo.jpg",
@@ -1704,7 +1705,8 @@
           "envFallbackHint": "Blank fields automatically fall back to TENCENT_MODERATION_SECRET_ID / TENCENT_MODERATION_SECRET_KEY / TENCENT_MODERATION_REGION environment variables.",
           "testError": "Tencent Cloud Content Moderation call failed: {{error}}",
           "testSummary": "Tencent Cloud · Policy {{service}} · Suggestion {{suggestion}} · {{duration}}"
-        }
+        },
+        "sceneAiChat": "AI chat safety moderation"
       },
       "hooks": {
         "channelRemoved": "This notification channel was deleted. Your changes have not been saved.",

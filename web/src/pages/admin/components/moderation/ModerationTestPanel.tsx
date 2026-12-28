@@ -98,6 +98,7 @@ export default function ModerationTestPanel({
             <SelectItem value="profile">{t('scenes.profile')}</SelectItem>
             <SelectItem value="reaction">{t('scenes.reaction')}</SelectItem>
             <SelectItem value="image">{t('scenes.image')}</SelectItem>
+            <SelectItem value="ai_input">{t('scenes.ai_input')}</SelectItem>
           </SelectContent>
         </Select>
         <Input

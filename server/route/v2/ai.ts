@@ -9,6 +9,7 @@ import {
 } from '../../authz/aiAccess';
 import { type User } from '../../drizzle/schema';
 import { authenticateJWT } from '../../middleware/jwtAuth';
+import { assertAiInputAllowed } from '../../moderation/service';
 import type { HonoContext, HonoVariables } from '../../types/hono';
 import {
   createChatCompletionStreamParts,
@@ -32,7 +33,7 @@ import {
   prepareRoteChatContext,
   searchMemory,
 } from '../../utils/dbMethods';
-import { bodyTypeCheck, createResponse } from '../../utils/main';
+import { bodyTypeCheck, createResponse, getClientIp } from '../../utils/main';
 import {
   createAiSseAbortControl,
   type AiSseStream,
@@ -295,6 +296,8 @@ aiRouter.post('/chat', authenticateJWT, bodyTypeCheck, async (c: HonoContext) =>
     return c.json(createResponse(null, 'Message is required'), 400);
   }
 
+  await assertAiInputAllowed({ message, user, ip: getClientIp(c) });
+
   const [config, vectorStatus] = await Promise.all([getStoredAiConfig(), getPgvectorStatus()]);
   const memoryAvailable = isAiMemoryAvailableForAccess({ access, config, vectorStatus });
   const result = memoryAvailable
@@ -334,6 +337,8 @@ aiRouter.post('/agent/stream', authenticateJWT, bodyTypeCheck, async (c: HonoCon
   if (!message) {
     return c.json(createResponse(null, 'Message is required'), 400);
   }
+
+  await assertAiInputAllowed({ message, user, ip: getClientIp(c) });
 
   return streamSSE(c, async (stream) => {
     const runId = createAiRunId('agent');
@@ -404,6 +409,8 @@ aiRouter.post('/chat/stream', authenticateJWT, bodyTypeCheck, async (c: HonoCont
   if (!message) {
     return c.json(createResponse(null, 'Message is required'), 400);
   }
+
+  await assertAiInputAllowed({ message, user, ip: getClientIp(c) });
 
   return streamSSE(c, async (stream) => {
     const runId = createAiRunId('chat');

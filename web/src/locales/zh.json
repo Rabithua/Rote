@@ -1673,7 +1673,8 @@
           "public_note": "公开笔记",
           "profile": "用户资料",
           "reaction": "互动表情",
-          "image": "图片审核"
+          "image": "图片审核",
+          "ai_input": "AI 对话"
         },
         "sceneImages": "公开图片与用户头像/封面",
         "testImagePlaceholder": "请输入可公网访问的图片 URL，例如：https://example.com/demo.jpg",
@@ -1704,7 +1705,8 @@
           "envFallbackHint": "留空时将自动回退读取环境变量 TENCENT_MODERATION_SECRET_ID / TENCENT_MODERATION_SECRET_KEY / TENCENT_MODERATION_REGION。",
           "testError": "腾讯云内容安全调用异常：{{error}}",
           "testSummary": "腾讯云引擎 · 策略 {{service}} · 建议 {{suggestion}} · 耗时 {{duration}}"
-        }
+        },
+        "sceneAiChat": "AI 对话内容安全审核"
       },
       "hooks": {
         "channelRemoved": "该通知渠道已被删除，当前更改尚未保存。",

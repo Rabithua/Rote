@@ -1673,7 +1673,8 @@
           "public_note": "公開ノート",
           "profile": "プロフィール",
           "reaction": "リアクション",
-          "image": "画像審査"
+          "image": "画像審査",
+          "ai_input": "AI チャット"
         },
         "sceneImages": "公開画像・アバター/カバー",
         "testImagePlaceholder": "公開アクセス可能な画像 URL を入力（例: https://example.com/demo.jpg）",
@@ -1704,7 +1705,8 @@
           "envFallbackHint": "空欄の項目は環境変数 TENCENT_MODERATION_SECRET_ID / TENCENT_MODERATION_SECRET_KEY / TENCENT_MODERATION_REGION にフォールバックします。",
           "testError": "Tencent Cloud コンテンツ審査エラー：{{error}}",
           "testSummary": "Tencent Cloud · ポリシー {{service}} · 判定 {{suggestion}} · {{duration}}"
-        }
+        },
+        "sceneAiChat": "AI チャット安全審査"
       },
       "hooks": {
         "channelRemoved": "この通知チャンネルは削除されました。変更は保存されていません。",

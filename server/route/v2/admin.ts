@@ -615,8 +615,8 @@ adminRouter.post('/moderation/test', authenticateJWT, requireSuperAdmin, async (
     const imageUrl = typeof body.imageUrl === 'string' ? body.imageUrl : '';
     const mode =
       typeof body.mode === 'string' &&
-      ['public_note', 'profile', 'reaction', 'image'].includes(body.mode)
-        ? (body.mode as 'public_note' | 'profile' | 'reaction' | 'image')
+      ['public_note', 'profile', 'reaction', 'image', 'ai_input'].includes(body.mode)
+        ? (body.mode as 'public_note' | 'profile' | 'reaction' | 'image' | 'ai_input')
         : 'public_note';
     const blockWords = Array.isArray(body.blockWords)
       ? body.blockWords.filter((item: unknown): item is string => typeof item === 'string')
