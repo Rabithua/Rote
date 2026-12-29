@@ -17,19 +17,9 @@ import { isOpenKeyOk } from '../../openKey/middleware';
 import type { HonoContext, HonoVariables } from '../../types/hono';
 import { createResponse, getClientIp } from '../../utils/main';
 import { AttachmentPresignZod } from '../../utils/zod';
+import { requireOpenKeyPerm } from './openKey/shared';
 
 const openKeyAttachmentRouter = new Hono<{ Variables: HonoVariables }>();
-
-function requireOpenKeyPermission(permission: string) {
-  return async (c: HonoContext, next: () => Promise<void>) => {
-    const openKey = c.get('openKey');
-    if (!openKey) throw new Error('Need openkey!');
-    if (!openKey.permissions?.includes(permission)) {
-      throw new Error('API key permission does not match');
-    }
-    await next();
-  };
-}
 
 function canUploadVideo(permissions: string[]): boolean {
   return permissions.includes('UPLOADVIDEO');
@@ -38,7 +28,7 @@ function canUploadVideo(permissions: string[]): boolean {
 openKeyAttachmentRouter.post(
   '/attachments/reservations/:reservationId/refresh',
   isOpenKeyOk,
-  requireOpenKeyPermission('UPLOADATTACHMENT'),
+  requireOpenKeyPerm('UPLOADATTACHMENT'),
   requireStorageConfig,
   async (c: HonoContext) => {
     const openKey = c.get('openKey')!;
@@ -53,7 +43,7 @@ openKeyAttachmentRouter.post(
 openKeyAttachmentRouter.post(
   '/attachments/presign',
   isOpenKeyOk,
-  requireOpenKeyPermission('UPLOADATTACHMENT'),
+  requireOpenKeyPerm('UPLOADATTACHMENT'),
   requireStorageConfig,
   async (c: HonoContext) => {
     const openKey = c.get('openKey')!;
@@ -85,7 +75,7 @@ openKeyAttachmentRouter.post(
 openKeyAttachmentRouter.post(
   '/attachments/finalize',
   isOpenKeyOk,
-  requireOpenKeyPermission('UPLOADATTACHMENT'),
+  requireOpenKeyPerm('UPLOADATTACHMENT'),
   requireStorageConfig,
   async (c: HonoContext) => {
     const openKey = c.get('openKey')!;

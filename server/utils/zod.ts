@@ -51,7 +51,7 @@ export const NoteCreateZod = z.object({
     )
     .max(20, 'Maximum 20 tags allowed')
     .optional(),
-  state: z.string().optional(),
+  state: z.enum(['public', 'private']).optional(),
   archived: z.boolean().optional(),
   pin: z.boolean().optional(),
   editor: z.string().optional(),
@@ -70,7 +70,7 @@ export const NoteUpdateZod = z.object({
     )
     .max(20, 'Maximum 20 tags allowed')
     .optional(),
-  state: z.string().optional(),
+  state: z.enum(['public', 'private']).optional(),
   archived: z.boolean().optional(),
   pin: z.boolean().optional(),
   editor: z.string().optional(),

@@ -42,19 +42,23 @@ router.get('/articles', requireOpenKeyPerm('GETARTICLE'), async (c: HonoContext)
   return c.json(createResponse(articles), 200);
 });
 
-router.get('/articles/by-note/:noteId', async (c: HonoContext) => {
-  const openKey = requireOpenKey(c);
-  const noteId = assertUuid(c.req.param('noteId'), 'Invalid or missing note ID');
-  const note = await findRoteById(noteId, openKey.userid);
-  if (!note) throw new Error('Note not found');
-  if (note.state !== 'public' && note.authorid !== openKey.userid) {
-    throw new Error('Access denied: note is private');
+router.get(
+  '/articles/by-note/:noteId',
+  requireOpenKeyPerm('GETARTICLE'),
+  async (c: HonoContext) => {
+    const openKey = requireOpenKey(c);
+    const noteId = assertUuid(c.req.param('noteId'), 'Invalid or missing note ID');
+    const note = await findRoteById(noteId, openKey.userid);
+    if (!note) throw new Error('Note not found');
+    if (note.state !== 'public' && note.authorid !== openKey.userid) {
+      throw new Error('Access denied: note is private');
+    }
+    const article = await getNoteArticleCard(noteId, openKey.userid);
+    return c.json(createResponse(article ?? null), 200);
   }
-  const article = await getNoteArticleCard(noteId, openKey.userid);
-  return c.json(createResponse(article ?? null), 200);
-});
+);
 
-router.get('/articles/:id', async (c: HonoContext) => {
+router.get('/articles/:id', requireOpenKeyPerm('GETARTICLE'), async (c: HonoContext) => {
   const openKey = requireOpenKey(c);
   const id = assertUuid(c.req.param('id'), 'Invalid or missing ID');
   const article = await findArticleById(id, openKey.userid);

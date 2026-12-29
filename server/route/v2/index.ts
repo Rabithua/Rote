@@ -52,7 +52,7 @@ router.get('/rss/public', async (c: HonoContext) => {
     id: 'public-notes',
     link: `${dynamicFrontendUrl}/explore`,
     feedLinks: {
-      atom: `${dynamicApiUrl}/api/v2/rss/public`,
+      atom: `${dynamicApiUrl}/v2/api/rss/public`,
     },
     copyright: `© ${new Date().getFullYear()} Rote`,
     author: {
@@ -100,7 +100,7 @@ router.get('/rss/:username', async (c: HonoContext) => {
     id: `${user.username}`,
     link: `${dynamicFrontendUrl}/${user.username}`,
     feedLinks: {
-      atom: `${dynamicApiUrl}/api/v2/rss/${user.username}`,
+      atom: `${dynamicApiUrl}/v2/api/rss/${user.username}`,
     },
     favicon: user.avatar,
     copyright: `© ${new Date().getFullYear()} ${user.nickname || user.username}`,

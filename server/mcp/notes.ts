@@ -1,7 +1,9 @@
+import { assertPublicNoteContentAllowed } from '../moderation/service';
 import type { HonoContext } from '../types/hono';
 import { createUserNote, deleteUserNote, updateUserNote } from '../notes/actions';
 import { findMyRote, findRoteById, findRotesByIds, searchMyRotes } from '../utils/dbMethods';
 import { MAX_BATCH_SIZE } from '../utils/fileValidation';
+import { getClientIp } from '../utils/main';
 import { NoteCreateZod, NoteUpdateZod, SearchKeywordZod } from '../utils/zod';
 import mcpErrors from './errorCodes.json';
 import { defineMcpTool } from './registry';
@@ -18,6 +20,19 @@ import type { McpTool } from './types';
 async function createNote(c: HonoContext, args: Record<string, any>) {
   const auth = requireAuth(c);
   const input = NoteCreateZod.parse(args);
+  if ((input.state || 'private') === 'public') {
+    const articleId =
+      typeof input.articleId === 'string' ? input.articleId : (input.articleIds?.[0] ?? null);
+    await assertPublicNoteContentAllowed({
+      title: input.title,
+      content: input.content,
+      tags: input.tags,
+      articleId,
+      attachmentIds: input.attachmentIds,
+      user: { id: auth.userId },
+      ip: getClientIp(c),
+    });
+  }
   return await createUserNote(auth.userId, input);
 }
 
@@ -25,6 +40,27 @@ async function updateNote(c: HonoContext, args: Record<string, any>) {
   const auth = requireAuth(c);
   const id = assertUuid(args.id, 'note_id');
   const input = NoteUpdateZod.parse(args);
+  const existingNote = await findRoteById(id, auth.userId);
+  const nextState = input.state ?? existingNote?.state ?? 'private';
+  if (existingNote && existingNote.authorid === auth.userId && nextState === 'public') {
+    const nextArticleId = Object.prototype.hasOwnProperty.call(input, 'articleId')
+      ? (input.articleId ?? null)
+      : Object.prototype.hasOwnProperty.call(input, 'articleIds')
+        ? (input.articleIds?.[0] ?? null)
+        : (existingNote.articleId ?? null);
+    await assertPublicNoteContentAllowed({
+      title: input.title ?? existingNote.title,
+      content: input.content ?? existingNote.content,
+      tags: input.tags ?? existingNote.tags,
+      articleId: nextArticleId,
+      attachmentIds: input.attachmentIds,
+      noteId: id,
+      skipExistingNoteAttachments: existingNote.state === 'public',
+      previousContent: existingNote.content,
+      user: { id: auth.userId },
+      ip: getClientIp(c),
+    });
+  }
   return await updateUserNote(auth.userId, id, input);
 }
 

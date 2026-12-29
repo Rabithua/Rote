@@ -24,6 +24,12 @@ import { NoteCreateZod, NoteUpdateZod, SearchKeywordZod } from '../../utils/zod'
 // 笔记相关路由
 const notesRouter = new Hono<{ Variables: HonoVariables }>();
 
+export function extractQueryTags(c: HonoContext): string[] {
+  return [...(c.req.queries('tag') ?? []), ...(c.req.queries('tag[]') ?? [])]
+    .map((tag) => tag.trim())
+    .filter((tag) => tag.length > 0);
+}
+
 async function authenticateBatchRead(c: HonoContext, next: () => Promise<void>) {
   // A supplied credential must authenticate; a partial guest result cannot
   // acknowledge the private note bodies requested by synchronization.
@@ -90,21 +96,10 @@ notesRouter.get('/search', authenticateJWT, async (c: HonoContext) => {
   const filter: any = {};
   const query = c.req.query();
 
-  // 处理标签过滤（支持 tag 和 tag[] 两种格式）
-  const tag = c.req.query('tag') || c.req.query('tag[]');
-  if (tag) {
-    let tags: string[] = [];
-    if (Array.isArray(tag)) {
-      tags = tag
-        .filter((t) => typeof t === 'string' && t.trim().length > 0)
-        .map((t) => (t as string).trim());
-    } else if (typeof tag === 'string' && tag.trim().length > 0) {
-      tags = [tag.trim()];
-    }
-
-    if (tags.length > 0) {
-      filter.tags = { hasEvery: tags };
-    }
+  // 处理标签过滤（支持 tag 和 tag[] 两种格式及多值参数）
+  const tags = extractQueryTags(c);
+  if (tags.length > 0) {
+    filter.tags = { hasEvery: tags };
   }
 
   // 处理其他过滤参数（排除已知的查询参数和数组格式的 tag）
@@ -148,21 +143,10 @@ notesRouter.get('/search/public', optionalJWT, async (c: HonoContext) => {
   const filter: any = {};
   const query = c.req.query();
 
-  // 处理标签过滤（支持 tag 和 tag[] 两种格式）
-  const tag = c.req.query('tag') || c.req.query('tag[]');
-  if (tag) {
-    let tags: string[] = [];
-    if (Array.isArray(tag)) {
-      tags = tag
-        .filter((t) => typeof t === 'string' && t.trim().length > 0)
-        .map((t) => (t as string).trim());
-    } else if (typeof tag === 'string' && tag.trim().length > 0) {
-      tags = [tag.trim()];
-    }
-
-    if (tags.length > 0) {
-      filter.tags = { hasEvery: tags };
-    }
+  // 处理标签过滤（支持 tag 和 tag[] 两种格式及多值参数）
+  const tags = extractQueryTags(c);
+  if (tags.length > 0) {
+    filter.tags = { hasEvery: tags };
   }
 
   // 处理其他过滤参数（排除已知的查询参数和数组格式的 tag）
@@ -189,7 +173,6 @@ notesRouter.get('/search/users/:username', optionalJWT, async (c: HonoContext) =
   const skip = c.req.query('skip');
   const limit = c.req.query('limit');
   const archived = c.req.query('archived');
-  const tag = c.req.query('tag');
 
   if (!username) {
     throw new Error('Username is required');
@@ -206,26 +189,16 @@ notesRouter.get('/search/users/:username', optionalJWT, async (c: HonoContext) =
   const filter: any = {};
   const query = c.req.query();
 
-  // 处理标签过滤（支持 tag 和 tag[] 两种格式）
-  if (tag) {
-    let tags: string[] = [];
-    if (Array.isArray(tag)) {
-      tags = tag
-        .filter((t) => typeof t === 'string' && t.trim().length > 0)
-        .map((t) => (t as string).trim());
-    } else if (typeof tag === 'string' && tag.trim().length > 0) {
-      tags = [tag.trim()];
-    }
-
-    if (tags.length > 0) {
-      filter.tags = { hasEvery: tags };
-    }
+  // 处理标签过滤（支持 tag 和 tag[] 两种格式及多值参数）
+  const tags = extractQueryTags(c);
+  if (tags.length > 0) {
+    filter.tags = { hasEvery: tags };
   }
 
   // 处理其他过滤参数
   Object.entries(query).forEach(([key, value]) => {
     if (
-      !['skip', 'limit', 'archived', 'keyword', 'tag', 'type'].includes(key) &&
+      !['skip', 'limit', 'archived', 'keyword', 'tag', 'tag[]', 'type'].includes(key) &&
       value !== undefined
     ) {
       filter[key] = value;
@@ -265,21 +238,10 @@ notesRouter.get('/', authenticateJWT, async (c: HonoContext) => {
   const filter: any = {};
   const query = c.req.query();
 
-  // 处理标签过滤（支持 tag 和 tag[] 两种格式）
-  const tag = c.req.query('tag') || c.req.query('tag[]');
-  if (tag) {
-    let tags: string[] = [];
-    if (Array.isArray(tag)) {
-      tags = tag
-        .filter((t) => typeof t === 'string' && t.trim().length > 0)
-        .map((t) => (t as string).trim());
-    } else if (typeof tag === 'string' && tag.trim().length > 0) {
-      tags = [tag.trim()];
-    }
-
-    if (tags.length > 0) {
-      filter.tags = { hasEvery: tags };
-    }
+  // 处理标签过滤（支持 tag 和 tag[] 两种格式及多值参数）
+  const tags = extractQueryTags(c);
+  if (tags.length > 0) {
+    filter.tags = { hasEvery: tags };
   }
 
   // 处理其他过滤参数（排除已知的查询参数和数组格式的 tag）
@@ -316,21 +278,10 @@ notesRouter.get('/users/:username', optionalJWT, async (c: HonoContext) => {
   const filter: any = {};
   const query = c.req.query();
 
-  // 处理标签过滤（支持 tag 和 tag[] 两种格式）
-  const tag = c.req.query('tag') || c.req.query('tag[]');
-  if (tag) {
-    let tags: string[] = [];
-    if (Array.isArray(tag)) {
-      tags = tag
-        .filter((t) => typeof t === 'string' && t.trim().length > 0)
-        .map((t) => (t as string).trim());
-    } else if (typeof tag === 'string' && tag.trim().length > 0) {
-      tags = [tag.trim()];
-    }
-
-    if (tags.length > 0) {
-      filter.tags = { hasEvery: tags };
-    }
+  // 处理标签过滤（支持 tag 和 tag[] 两种格式及多值参数）
+  const tags = extractQueryTags(c);
+  if (tags.length > 0) {
+    filter.tags = { hasEvery: tags };
   }
 
   // 处理其他过滤参数（排除已知的查询参数和数组格式的 tag）
@@ -376,13 +327,10 @@ notesRouter.get('/public', optionalJWT, async (c: HonoContext) => {
   const filter: any = {};
   const query = c.req.query();
 
-  // 处理标签过滤（支持 tag 和 tag[] 两种格式）
-  const tag = c.req.query('tag') || c.req.query('tag[]');
-  if (tag) {
-    const tags = Array.isArray(tag) ? tag : [tag];
-    if (tags.length > 0) {
-      filter.tags = { hasEvery: tags };
-    }
+  // 处理标签过滤（支持 tag 和 tag[] 两种格式及多值参数）
+  const tags = extractQueryTags(c);
+  if (tags.length > 0) {
+    filter.tags = { hasEvery: tags };
   }
 
   // 处理其他过滤参数（排除已知的查询参数和数组格式的 tag）

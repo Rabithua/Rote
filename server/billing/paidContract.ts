@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { BillingProductId } from './config';
 import { parseBillingGrantSnapshot, type BillingGrantDelivery } from './grantSnapshot';
+import { BILLING_SIGNATURE_CLOCK_SKEW_SECONDS } from './signature';
 
 export const PAID_SESSION_PATH = '/v1/rote/accounts/session';
 export const PAID_ACTIVATION_PATH = '/v1/rote/app-store/activate';
@@ -101,6 +102,7 @@ export function parsePaidActivationResponse(params: {
       instanceId: params.instanceId,
       productIds: params.productIds,
       issuedAt: params.receivedAt,
+      clockSkewSeconds: BILLING_SIGNATURE_CLOCK_SKEW_SECONDS,
       requireCanonicalCapabilities: true,
     });
   } catch {

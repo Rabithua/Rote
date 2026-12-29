@@ -7,6 +7,7 @@
   "archivedBooleanRequired": "archived_boolean_required",
   "authRequired": "mcp_auth_required",
   "batchLimitExceeded": "batch_limit_exceeded",
+  "customReactionNotAllowed": "custom_reaction_not_allowed",
   "dateRangeRequired": "date_range_required",
   "idsRequired": "ids_required",
   "insufficientScope": "insufficient_scope",

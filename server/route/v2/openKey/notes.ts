@@ -71,7 +71,7 @@ router.get('/notes/create', requireOpenKeyPerm('SENDROTE'), async (c: HonoContex
   const input = NoteCreateZod.parse({
     content: c.req.query('content'),
     title: c.req.query('title'),
-    state: c.req.query('state'),
+    state: c.req.query('state') || undefined,
     tags: queryTags(c),
     pin: parseBooleanQueryParameter(c.req.query('pin'), 'pin'),
     archived: parseBooleanQueryParameter(c.req.query('archived'), 'archived'),

@@ -109,4 +109,40 @@ describe('centralized Rote-to-Paid contract', () => {
       ).toThrow(PaidContractError);
     }
   });
+
+  it('tolerates HMAC clock skew on synchronous activation lease horizons', () => {
+    const snapshot = fixture.activationSuccessResponse.data;
+    const withinSkew = parsePaidActivationResponse({
+      value: {
+        code: 0,
+        message: 'success',
+        data: {
+          ...snapshot,
+          entitlementExpiresAt: '2026-08-10T00:00:00.000Z',
+          leaseExpiresAt: '2026-08-08T00:04:59.000Z',
+        },
+      },
+      instanceId: 'rote-official',
+      productIds: ['ink.rote.pro.monthly', 'ink.rote.pro.yearly'],
+      receivedAt: new Date('2026-08-07T00:00:00.000Z'),
+    });
+    expect(withinSkew.leaseExpiresAt?.toISOString()).toBe('2026-08-08T00:04:59.000Z');
+
+    expect(() =>
+      parsePaidActivationResponse({
+        value: {
+          code: 0,
+          message: 'success',
+          data: {
+            ...snapshot,
+            entitlementExpiresAt: '2026-08-10T00:00:00.000Z',
+            leaseExpiresAt: '2026-08-08T00:05:01.000Z',
+          },
+        },
+        instanceId: 'rote-official',
+        productIds: ['ink.rote.pro.monthly', 'ink.rote.pro.yearly'],
+        receivedAt: new Date('2026-08-07T00:00:00.000Z'),
+      })
+    ).toThrow(PaidContractError);
+  });
 });

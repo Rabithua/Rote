@@ -148,6 +148,7 @@ export function parseBillingGrantSnapshot(params: {
   instanceId: string;
   productIds: readonly BillingProductId[];
   issuedAt: Date;
+  clockSkewSeconds?: number;
   expectedDeliveryId?: string;
   requireCanonicalCapabilities?: boolean;
 }): BillingGrantDelivery {
@@ -187,9 +188,10 @@ export function parseBillingGrantSnapshot(params: {
       },
     ]);
   }
+  const maxLeaseWindowMs = (BILLING_MAX_LEASE_SECONDS + (params.clockSkewSeconds ?? 0)) * 1000;
   if (
     parsed.leaseExpiresAt !== null &&
-    Date.parse(parsed.leaseExpiresAt) > params.issuedAt.getTime() + BILLING_MAX_LEASE_SECONDS * 1000
+    Date.parse(parsed.leaseExpiresAt) > params.issuedAt.getTime() + maxLeaseWindowMs
   ) {
     throw new z.ZodError([
       {

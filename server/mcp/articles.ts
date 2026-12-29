@@ -1,3 +1,4 @@
+import { assertContentAllowed } from '../moderation/service';
 import {
   createArticle,
   deleteArticle,
@@ -8,6 +9,7 @@ import {
   listMyArticles,
   updateArticle,
 } from '../utils/dbMethods';
+import { getClientIp } from '../utils/main';
 import { ArticleCreateZod, ArticleUpdateZod } from '../utils/zod';
 import mcpErrors from './errorCodes.json';
 import { defineMcpTool } from './registry';
@@ -51,6 +53,17 @@ export const articleTools: McpTool[] = [
     const auth = requireAuth(c);
     const id = assertUuid(args.id, 'article_id');
     ArticleUpdateZod.parse(args);
+    if (typeof args.content === 'string') {
+      const linkedNote = await getNoteByArticleId(id, auth.userId);
+      if (linkedNote && linkedNote.authorid === auth.userId && linkedNote.state === 'public') {
+        await assertContentAllowed({
+          scene: 'public_note',
+          texts: [args.content],
+          user: { id: auth.userId },
+          ip: getClientIp(c),
+        });
+      }
+    }
     const updated = await updateArticle({ id, authorId: auth.userId, content: args.content });
     if (!updated) throw new Error(mcpErrors.articleNotFoundOrDenied);
     return updated;

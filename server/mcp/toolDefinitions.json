@@ -36,6 +36,13 @@
         "editor": {
           "type": "string"
         },
+        "attachmentIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
         "articleId": {
           "type": "string",
           "format": "uuid"
