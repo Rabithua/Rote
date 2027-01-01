@@ -47,6 +47,37 @@ import type { HonoContext, HonoVariables, SafeUser } from '../../types/hono';
 
 const oauthRouter = new Hono<{ Variables: HonoVariables }>();
 
+export function normalizeOptionalMetadataString(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+export function buildOAuthClientRegistrationResponse(client: {
+  clientId: string;
+  createdAt: Date;
+  clientName: string;
+  clientUri: string | null;
+  logoUri: string | null;
+  redirectUris: string[];
+  grantTypes: string[];
+  responseTypes: string[];
+  scopes: string[];
+}) {
+  return {
+    client_id: client.clientId,
+    client_id_issued_at: Math.floor(client.createdAt.getTime() / 1000),
+    client_name: client.clientName,
+    ...(client.clientUri ? { client_uri: client.clientUri } : {}),
+    ...(client.logoUri ? { logo_uri: client.logoUri } : {}),
+    redirect_uris: client.redirectUris,
+    grant_types: client.grantTypes,
+    response_types: client.responseTypes,
+    token_endpoint_auth_method: 'none' as const,
+    scope: formatScope(client.scopes),
+  };
+}
+
 oauthRouter.post('/register', (c: HonoContext) =>
   withOAuthErrors(c, async () => {
     const body = await c.req.json().catch(() => ({}));
@@ -73,25 +104,11 @@ oauthRouter.post('/register', (c: HonoContext) =>
       clientName,
       redirectUris: normalizedRedirectUris,
       scopes,
-      clientUri: typeof (body as any).client_uri === 'string' ? (body as any).client_uri : null,
-      logoUri: typeof (body as any).logo_uri === 'string' ? (body as any).logo_uri : null,
+      clientUri: normalizeOptionalMetadataString((body as any).client_uri),
+      logoUri: normalizeOptionalMetadataString((body as any).logo_uri),
     });
 
-    return c.json(
-      {
-        client_id: client.clientId,
-        client_id_issued_at: Math.floor(client.createdAt.getTime() / 1000),
-        client_name: client.clientName,
-        client_uri: client.clientUri,
-        logo_uri: client.logoUri,
-        redirect_uris: client.redirectUris,
-        grant_types: client.grantTypes,
-        response_types: client.responseTypes,
-        token_endpoint_auth_method: 'none',
-        scope: formatScope(client.scopes),
-      },
-      201
-    );
+    return c.json(buildOAuthClientRegistrationResponse(client), 201);
   })
 );
 

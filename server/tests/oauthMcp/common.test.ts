@@ -146,5 +146,7 @@ export async function registerClient(scopes = ALL_SCOPES): Promise<{ client_id: 
   assertStatus(response.status, 201, 'dynamic client registration');
   assert(response.data.client_id, 'registered client_id is missing');
   assert(response.data.token_endpoint_auth_method === 'none', 'public client auth method mismatch');
+  assert(!('client_uri' in response.data), 'absent client_uri should be omitted');
+  assert(!('logo_uri' in response.data), 'absent logo_uri should be omitted');
   return response.data;
 }
