@@ -12,6 +12,7 @@ import {
   markBotsAsReadBatch,
   unsubscribeFromBot,
 } from '@/features/bots/api';
+import { isBotMockEnabled } from '@/features/bots/devMock';
 import {
   BOT_UNREAD_DIGEST_MIN_SUBSCRIBED,
   BOT_UNREAD_DIGEST_MIN_UNREAD,
@@ -89,7 +90,8 @@ const communityProjects = [
 function ExplorePage() {
   const { t } = useTranslation('translation', { keyPrefix: 'pages.explore' });
   const profile = useAtomValue(profileAtom);
-  const isAuthenticated = Boolean(profile?.id);
+  const devMockActive = import.meta.env.DEV && isBotMockEnabled();
+  const isAuthenticated = Boolean(profile?.id) || devMockActive;
 
   const [activeSource, setActiveSource] = useState<ExploreFeedSource>({ kind: 'explore' });
   const [discoverOpen, setDiscoverOpen] = useState(false);

@@ -5,6 +5,7 @@ import { VerifiedIcon } from '@/components/icons/Verified';
 import { Button } from '@/components/ui/button';
 import BotExplainerDialog from '@/features/bots/BotExplainerDialog';
 import { subscribeToBot, unsubscribeFromBot } from '@/features/bots/api';
+import { isBotMockEnabled, mockFetchBotProfile } from '@/features/bots/devMock';
 import UserSidebarLinks from '@/components/common/UserSidebarLinks';
 import NavBar from '@/components/layout/navBar';
 import LoadingPlaceholder from '@/components/others/LoadingPlaceholder';
@@ -47,7 +48,13 @@ function UserPage() {
     mutate: mutateUser,
   } = useAPIGet<Profile>(
     username ? viewerAwareCacheKey(`/users/${username}`, currentProfile?.id) : null,
-    () => get('/users/' + username).then((res) => res.data),
+    () => {
+      if (import.meta.env.DEV && isBotMockEnabled() && username) {
+        const mocked = mockFetchBotProfile(username);
+        if (mocked) return Promise.resolve(mocked);
+      }
+      return get('/users/' + username).then((res) => res.data);
+    },
     {
       onError: (err: unknown) => {
         if (isNotFoundError(err)) {

@@ -1,3 +1,8 @@
+import {
+  isBotMockEnabled,
+  mockFetchBotPublicRotes,
+  mockFetchUnreadDigestRotes,
+} from '@/features/bots/devMock';
 import type { ApiGetRotesParams } from '@/types/main';
 import { get } from './api';
 
@@ -33,6 +38,15 @@ export async function getRotesV2(props: ApiGetRotesParams) {
         throw new Error('Username is required for userPublic API type');
       }
 
+      if (import.meta.env.DEV && isBotMockEnabled() && !useSearchAPI) {
+        const mockNotes = mockFetchBotPublicRotes(params.username);
+        if (mockNotes) {
+          const skip = params.skip ?? 0;
+          const limit = params.limit ?? 20;
+          return mockNotes.slice(skip, skip + limit);
+        }
+      }
+
       if (useSearchAPI) {
         const searchParams: Record<string, any> = {
           limit: params.limit,
@@ -55,6 +69,11 @@ export async function getRotesV2(props: ApiGetRotesParams) {
     }
 
     case 'botUnread': {
+      if (import.meta.env.DEV && isBotMockEnabled()) {
+        const skip = params?.skip ?? 0;
+        const limit = params?.limit ?? 20;
+        return mockFetchUnreadDigestRotes(params?.botIds).slice(skip, skip + limit);
+      }
       return get('/bots/feed/unread', {
         limit: params?.limit,
         skip: params?.skip,

@@ -81,6 +81,13 @@ export default function GlobalRouterProvider() {
             return { Component: module.default };
           },
         },
+        {
+          path: 'dev/bots',
+          lazy: async () => {
+            const module = await import('@/pages/dev/BotsPreview');
+            return { Component: module.default };
+          },
+        },
       ]
     : [];
   const router = createBrowserRouter([
