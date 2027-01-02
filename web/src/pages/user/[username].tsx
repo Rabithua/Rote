@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/utils/cn';
 import BotExplainerDialog from '@/features/bots/BotExplainerDialog';
+import BotOwnerLink from '@/features/bots/BotOwnerLink';
 import { subscribeToBot, unsubscribeFromBot } from '@/features/bots/api';
 import { isBotMockEnabled, mockFetchBotProfile } from '@/features/bots/devMock';
 import UserSidebarLinks from '@/components/common/UserSidebarLinks';
@@ -299,6 +300,11 @@ function UserPage() {
               )}
             </div>
             <div className="text-info text-base">@{userInfo?.username}</div>
+            {userInfo?.isBot && userInfo.bot?.owner?.username && (
+              <div className="pt-0.5">
+                <BotOwnerLink owner={userInfo.bot.owner} />
+              </div>
+            )}
             <div className="text-base">
               <div className="aTagStyle break-words whitespace-pre-line">
                 <Linkify>{(userInfo?.description as any) || t('noDescription')}</Linkify>
@@ -332,7 +338,7 @@ function UserPage() {
               username: userInfo.username,
               avatar: userInfo.avatar,
               official: userInfo.botOfficial,
-              ownerUsername: userInfo.bot?.owner?.username,
+              owner: userInfo.bot?.owner,
             }}
           />
         )}

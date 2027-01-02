@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useTranslation } from 'react-i18next';
+import BotOwnerLink, { type BotOwnerInfo } from './BotOwnerLink';
 
 interface BotExplainerDialogProps {
   open: boolean;
@@ -19,7 +20,7 @@ interface BotExplainerDialogProps {
     username: string;
     avatar?: string | null;
     official?: boolean;
-    ownerUsername?: string | null;
+    owner?: BotOwnerInfo | null;
   } | null;
 }
 
@@ -39,11 +40,20 @@ export default function BotExplainerDialog({ open, onOpenChange, bot }: BotExpla
                 <span className="truncate">{bot.nickname || bot.username}</span>
                 <BotIcon official={bot.official} showTooltip={false} />
               </DialogTitle>
-              <DialogDescription className="truncate text-xs">
-                @{bot.username}
-                {bot.ownerUsername
-                  ? ` · ${t('maintainedBy', { owner: `@${bot.ownerUsername}` })}`
-                  : ''}
+              <DialogDescription asChild>
+                <div className="text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
+                  <span className="truncate">@{bot.username}</span>
+                  {bot.owner?.username && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <BotOwnerLink
+                        owner={bot.owner}
+                        size="sm"
+                        onNavigate={() => onOpenChange(false)}
+                      />
+                    </>
+                  )}
+                </div>
               </DialogDescription>
             </div>
           </div>

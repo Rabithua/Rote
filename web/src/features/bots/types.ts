@@ -34,6 +34,7 @@ export interface DiscoverableBotItem {
   owner: {
     username: string;
     nickname: string | null;
+    avatar?: string | null;
   };
   latestNoteAt: string | null;
   viewerHasSubscribed: boolean;

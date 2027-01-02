@@ -177,6 +177,7 @@ export type Profile =
         owner: {
           username: string;
           nickname: string | null;
+          avatar?: string | null;
         };
         viewerHasSubscribed?: boolean;
       } | null;

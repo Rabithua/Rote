@@ -20,6 +20,43 @@ function makeAvatarSvg(label: string, bg: string, fg = '#ffffff') {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
+const MOCK_OWNER_AVATARS: Record<
+  string,
+  { nickname: string; avatar: string; description: string; certified?: boolean }
+> = {
+  rabithua: {
+    nickname: 'Rabithua',
+    avatar: makeAvatarSvg('R', '#111827'),
+    description: '普通真人账号主页保持完全干净，不显示任何订阅/关注按钮。',
+    certified: true,
+  },
+  lin_ui: {
+    nickname: 'Lin',
+    avatar: makeAvatarSvg('L', '#2563eb'),
+    description: '关注界面细节与字体排印，维护「设计日报」等站内 Bot。',
+  },
+  curator: {
+    nickname: 'Curator',
+    avatar: makeAvatarSvg('C', '#7c3aed'),
+    description: '整理科技史、长文与日常阅读笔记。',
+  },
+  maker_hub: {
+    nickname: 'MakerHub',
+    avatar: makeAvatarSvg('M', '#db2777'),
+    description: '独立开发工具与产品动态观察者。',
+  },
+};
+
+function resolveMockOwner(owner: { username: string; nickname: string }) {
+  return {
+    username: owner.username,
+    nickname: owner.nickname,
+    avatar:
+      MOCK_OWNER_AVATARS[owner.username]?.avatar ??
+      makeAvatarSvg(owner.nickname.slice(0, 1).toUpperCase(), '#334155'),
+  };
+}
+
 interface MockBotSeed {
   botId: string;
   username: string;
@@ -518,7 +555,7 @@ export function mockFetchDiscoverableBots(forcedScenario?: BotMockScenario): Dis
       description: b.description,
       official: b.official,
       visibility: b.visibility,
-      owner: b.owner,
+      owner: resolveMockOwner(b.owner),
       latestNoteAt: b.notes[0] ? minutesAgoIso(b.notes[0].minutesAgo) : null,
       viewerHasSubscribed: state.subscribedIds.has(b.botId),
     }));
@@ -542,8 +579,8 @@ export function mockFetchUnreadDigestRotes(botIds?: string[]): Rote[] {
 
 export function mockFetchBotPublicRotes(username: string): Rote[] | null {
   const state = ensureState();
-  if (username === 'rabithua') {
-    return getMockHumanExploreRotes().filter((r) => r.author.username === 'rabithua');
+  if (username in MOCK_OWNER_AVATARS) {
+    return getMockHumanExploreRotes().filter((r) => r.author.username === username);
   }
   const bot = state.bots.find((b) => b.username === username);
   if (!bot) return null;
@@ -640,6 +677,22 @@ export function mockFetchBotProfile(username: string): Profile | null {
   if (username === 'rabithua') {
     return getMockViewerProfile();
   }
+  const humanOwner = MOCK_OWNER_AVATARS[username];
+  if (humanOwner) {
+    return {
+      id: `mock-human-${username}`,
+      email: null,
+      username,
+      nickname: humanOwner.nickname,
+      avatar: humanOwner.avatar,
+      cover: '',
+      description: humanOwner.description,
+      createdAt: minutesAgoIso(60 * 24 * 240),
+      updatedAt: minutesAgoIso(60),
+      certified: Boolean(humanOwner.certified),
+      isBot: false,
+    };
+  }
   const bot = state.bots.find((b) => b.username === username);
   if (!bot) return null;
   return {
@@ -659,7 +712,7 @@ export function mockFetchBotProfile(username: string): Profile | null {
       visibility: bot.visibility,
       status: bot.status,
       official: bot.official,
-      owner: bot.owner,
+      owner: resolveMockOwner(bot.owner),
       viewerHasSubscribed: state.subscribedIds.has(bot.botId),
     },
   };

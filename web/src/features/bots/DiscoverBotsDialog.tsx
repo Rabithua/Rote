@@ -19,6 +19,7 @@ import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import useSWR from 'swr';
 import { fetchDiscoverableBots, subscribeToBot, unsubscribeFromBot } from './api';
+import BotOwnerLink from './BotOwnerLink';
 import type { DiscoverableBotItem, SubscribedBotItem } from './types';
 
 interface DiscoverBotsDialogProps {
@@ -185,6 +186,15 @@ export default function DiscoverBotsDialog({
                               ? ` · ${t('updatedAt', { time: formatTimeAgo(bot.latestNoteAt) })}`
                               : ''}
                           </div>
+                          {bot.owner?.username && (
+                            <div className="pt-0.5">
+                              <BotOwnerLink
+                                owner={bot.owner}
+                                size="sm"
+                                onNavigate={() => onOpenChange(false)}
+                              />
+                            </div>
+                          )}
                           {bot.description && (
                             <p className="text-muted-foreground line-clamp-2 pt-0.5 text-xs">
                               {bot.description}

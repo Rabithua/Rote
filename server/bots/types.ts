@@ -35,6 +35,7 @@ export interface BotOwnerSummary {
   id: string;
   username: string;
   nickname: string | null;
+  avatar: string | null;
 }
 
 export interface PublicBotMetadata {
@@ -44,6 +45,7 @@ export interface PublicBotMetadata {
   owner: {
     username: string;
     nickname: string | null;
+    avatar: string | null;
   };
   viewerHasSubscribed?: boolean;
 }
@@ -79,6 +81,7 @@ export interface DiscoverableBotItem {
   owner: {
     username: string;
     nickname: string | null;
+    avatar: string | null;
   };
   latestNoteAt: string | null;
   viewerHasSubscribed: boolean;

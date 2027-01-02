@@ -76,6 +76,7 @@ export async function getPublicBotMetadataForActor(
       bot: bots,
       ownerUsername: ownerUser.username,
       ownerNickname: ownerUser.nickname,
+      ownerAvatar: ownerUser.avatar,
     })
     .from(bots)
     .innerJoin(ownerUser, eq(ownerUser.id, bots.ownerId))
@@ -108,6 +109,7 @@ export async function getPublicBotMetadataForActor(
       owner: {
         username: row.ownerUsername,
         nickname: row.ownerNickname,
+        avatar: row.ownerAvatar,
       },
       ...(viewerHasSubscribed !== undefined ? { viewerHasSubscribed } : {}),
     },
@@ -427,6 +429,7 @@ export async function listDiscoverableBotsForUser(params: {
       createdAt: bots.createdAt,
       ownerUsername: ownerUser.username,
       ownerNickname: ownerUser.nickname,
+      ownerAvatar: ownerUser.avatar,
     })
     .from(bots)
     .innerJoin(users, eq(users.id, bots.actorUserId))
@@ -467,6 +470,7 @@ export async function listDiscoverableBotsForUser(params: {
       owner: {
         username: row.ownerUsername,
         nickname: row.ownerNickname,
+        avatar: row.ownerAvatar,
       },
       latestNoteAt: latestNoteAt ? latestNoteAt.toISOString() : null,
       viewerHasSubscribed: subscribedSet.has(row.botId),
