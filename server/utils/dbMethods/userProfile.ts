@@ -6,7 +6,7 @@ import {
   type ProfileMediaLifecycleOptions,
 } from '../../profile/mediaLifecycle';
 import db from '../drizzle';
-import { DatabaseError } from './common';
+import { DATABASE_ERROR_CODES, DatabaseError } from './common';
 import { getUserOAuthBindings } from './userOAuth';
 import { getMySettings } from './userSettings';
 
@@ -41,7 +41,11 @@ export async function updateUserProfileInTransaction(
       .where(and(eq(users.username, data.username), ne(users.id, userid)))
       .limit(1);
     if (existingUser.length > 0) {
-      throw new DatabaseError('Username already exists', new Error('Username already exists'));
+      throw new DatabaseError(
+        'Username already exists',
+        new Error('Username already exists'),
+        DATABASE_ERROR_CODES.usernameAlreadyExists
+      );
     }
   }
 
@@ -111,8 +115,12 @@ export async function editMyProfile(
     };
   } catch (error: any) {
     // 处理 PostgreSQL 唯一约束冲突错误
-    if (error.code === '23505') {
-      throw new DatabaseError('Username already exists', error);
+    if (error?.code === '23505' || error?.cause?.code === '23505') {
+      throw new DatabaseError(
+        'Username already exists',
+        error,
+        DATABASE_ERROR_CODES.usernameAlreadyExists
+      );
     }
     if (error instanceof DatabaseError) {
       throw error;

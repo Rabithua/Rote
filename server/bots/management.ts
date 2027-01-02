@@ -12,7 +12,7 @@ import { deleteEmbeddingsForOwner } from '../embeddings/queue';
 import { resolveProfileMediaUpdate } from '../profile/mediaLifecycle';
 import { prepareAccountResourceDeletion } from '../resources/service';
 import { getMyOpenKeysWithStats, getOpenKeyUsageLogs } from '../utils/dbMethods/apikey';
-import { DatabaseError } from '../utils/dbMethods/common';
+import { DATABASE_ERROR_CODES, DatabaseError } from '../utils/dbMethods/common';
 import { updateUserProfileInTransaction } from '../utils/dbMethods/userProfile';
 import db from '../utils/drizzle';
 import {
@@ -24,20 +24,30 @@ import {
 } from './repository';
 import { BOT_ERROR_CODES, BotError, type ManagedBotItem } from './types';
 
-function translateBotProfileMutationError(error: unknown): never {
+export function translateBotProfileMutationError(error: unknown): never {
   if (error instanceof BotError) throw error;
-  const message = String((error as Error | undefined)?.message ?? '');
-  const constraintError = (error as any)?.cause || error;
-  if (constraintError?.code === '23505' || message.includes('Username already exists')) {
-    throw new BotError(BOT_ERROR_CODES.botUsernameUnavailable, 'Username already exists', 409);
+  if (error instanceof DatabaseError) {
+    if (error.code === DATABASE_ERROR_CODES.usernameAlreadyExists) {
+      throw new BotError(BOT_ERROR_CODES.botUsernameUnavailable, 'Username already exists', 409);
+    }
+    if (
+      error.code === DATABASE_ERROR_CODES.invalidAttachment ||
+      error.code === DATABASE_ERROR_CODES.attachmentUrlMismatch
+    ) {
+      throw new BotError(BOT_ERROR_CODES.botInvalidAttachment, error.message, 400);
+    }
   }
+  const errObj = error as {
+    code?: unknown;
+    cause?: { code?: unknown };
+    originalError?: { code?: unknown };
+  } | null;
   if (
-    error instanceof DatabaseError &&
-    (message.includes('Invalid avatar attachment') ||
-      message.includes('Invalid cover attachment') ||
-      message.includes('URL does not match the supplied attachment'))
+    errObj?.code === '23505' ||
+    errObj?.cause?.code === '23505' ||
+    errObj?.originalError?.code === '23505'
   ) {
-    throw new BotError(BOT_ERROR_CODES.botInvalidAttachment, message, 400);
+    throw new BotError(BOT_ERROR_CODES.botUsernameUnavailable, 'Username already exists', 409);
   }
   throw error;
 }

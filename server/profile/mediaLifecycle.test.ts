@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { DATABASE_ERROR_CODES, DatabaseError } from '../utils/dbMethods/common';
 
 process.env.POSTGRESQL_URL ||= 'postgres://test:test@localhost:5432/rote_test';
 const {
@@ -91,16 +92,38 @@ describe('profile media lifecycle', () => {
       resolveProfileMediaUpdate(transactionReturning([]), 'user-1', {
         avatarAttachmentId: 'ce77f797-8a90-4868-b24c-a3ab0f498085',
       })
-    ).rejects.toThrow('Invalid avatar attachment');
+    ).rejects.toMatchObject({
+      name: 'DatabaseError',
+      code: DATABASE_ERROR_CODES.invalidAttachment,
+      message: 'Invalid avatar attachment',
+    });
+
+    await expect(
+      resolveProfileMediaUpdate(transactionReturning([]), 'user-1', {
+        coverAttachmentId: 'not-a-uuid',
+      })
+    ).rejects.toMatchObject({
+      name: 'DatabaseError',
+      code: DATABASE_ERROR_CODES.invalidAttachment,
+      message: 'Invalid cover attachment',
+    });
   });
 
   it('rejects a supplied URL that does not match the attachment record', async () => {
-    await expect(
-      resolveProfileMediaUpdate(transactionReturning([attachment]), 'user-1', {
+    let caught: unknown;
+    try {
+      await resolveProfileMediaUpdate(transactionReturning([attachment]), 'user-1', {
         avatar: 'https://external.example/avatar.jpg',
         avatarAttachmentId: 'ce77f797-8a90-4868-b24c-a3ab0f498085',
-      })
-    ).rejects.toThrow('avatar URL does not match the supplied attachment');
+      });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(DatabaseError);
+    expect(caught).toMatchObject({
+      code: DATABASE_ERROR_CODES.attachmentUrlMismatch,
+      message: 'avatar URL does not match the supplied attachment',
+    });
   });
 
   it('transfers an owner-uploaded unbound attachment and its storage objects to a managed bot', async () => {

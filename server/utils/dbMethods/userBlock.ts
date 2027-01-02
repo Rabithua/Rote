@@ -175,18 +175,19 @@ export function subjectIsVisibleToViewer(
 ): SQL | undefined {
   if (!viewerId) return undefined;
 
+  const viewerPrincipals = sql`(
+    SELECT ${viewerId}::uuid
+    UNION
+    SELECT vb."owner_id"
+    FROM "bots" vb
+    WHERE vb."actor_user_id" = ${viewerId}
+  )`;
+
   return sql`NOT EXISTS (
     SELECT 1
     FROM "user_blocks" AS viewer_blocks
     WHERE (
-      (
-        viewer_blocks."blockerId" = ${viewerId}
-        OR EXISTS (
-          SELECT 1 FROM "bots" vb
-          WHERE vb."actor_user_id" = ${viewerId}
-            AND vb."owner_id" = viewer_blocks."blockerId"
-        )
-      )
+      viewer_blocks."blockerId" IN ${viewerPrincipals}
       AND (
         viewer_blocks."blockedId" = ${subjectId}
         OR EXISTS (
@@ -205,14 +206,7 @@ export function subjectIsVisibleToViewer(
             AND sb."owner_id" = viewer_blocks."blockerId"
         )
       )
-      AND (
-        viewer_blocks."blockedId" = ${viewerId}
-        OR EXISTS (
-          SELECT 1 FROM "bots" vb
-          WHERE vb."actor_user_id" = ${viewerId}
-            AND vb."owner_id" = viewer_blocks."blockedId"
-        )
-      )
+      AND viewer_blocks."blockedId" IN ${viewerPrincipals}
     )
   )`;
 }

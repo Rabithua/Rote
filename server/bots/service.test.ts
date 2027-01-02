@@ -1,12 +1,15 @@
 import { beforeAll, describe, expect, test } from 'bun:test';
 import type { Bot } from '../drizzle/schema';
+import { DATABASE_ERROR_CODES, DatabaseError } from '../utils/dbMethods/common';
 import { BOT_ERROR_CODES, BotError, type ManagedBotItem } from './types';
 
 let updateBotForOwner: typeof import('./service').updateBotForOwner;
+let translateBotProfileMutationError: typeof import('./management').translateBotProfileMutationError;
 
 beforeAll(async () => {
   process.env.POSTGRESQL_URL ||= 'postgres://test:test@127.0.0.1:5432/test';
   ({ updateBotForOwner } = await import('./service'));
+  ({ translateBotProfileMutationError } = await import('./management'));
 });
 
 function makeBotRow(overrides: Partial<Bot> = {}): Bot {
@@ -135,5 +138,71 @@ describe('updateBotForOwner authorization and moderation ordering', () => {
       '22222222-2222-4222-8222-222222222222',
     ]);
     expect(result.avatar).toBe('https://storage.example/avatar.webp');
+  });
+});
+
+describe('translateBotProfileMutationError', () => {
+  test('translates structured DatabaseError codes without inspecting English message text', () => {
+    expect(() =>
+      translateBotProfileMutationError(
+        new DatabaseError(
+          'localized-or-opaque',
+          undefined,
+          DATABASE_ERROR_CODES.usernameAlreadyExists
+        )
+      )
+    ).toThrow(
+      expect.objectContaining({
+        code: BOT_ERROR_CODES.botUsernameUnavailable,
+        status: 409,
+      })
+    );
+
+    expect(() =>
+      translateBotProfileMutationError(
+        new DatabaseError(
+          'opaque-attachment-error',
+          undefined,
+          DATABASE_ERROR_CODES.invalidAttachment
+        )
+      )
+    ).toThrow(
+      expect.objectContaining({
+        code: BOT_ERROR_CODES.botInvalidAttachment,
+        status: 400,
+      })
+    );
+
+    expect(() =>
+      translateBotProfileMutationError(
+        new DatabaseError(
+          'opaque-url-mismatch',
+          undefined,
+          DATABASE_ERROR_CODES.attachmentUrlMismatch
+        )
+      )
+    ).toThrow(
+      expect.objectContaining({
+        code: BOT_ERROR_CODES.botInvalidAttachment,
+        status: 400,
+      })
+    );
+  });
+
+  test('translates PostgreSQL unique violation code 23505 (direct or wrapped cause)', () => {
+    const wrapped = Object.assign(new Error('Failed query'), {
+      cause: Object.assign(new Error('duplicate key'), { code: '23505' }),
+    });
+    expect(() => translateBotProfileMutationError(wrapped)).toThrow(
+      expect.objectContaining({
+        code: BOT_ERROR_CODES.botUsernameUnavailable,
+        status: 409,
+      })
+    );
+  });
+
+  test('does not match untyped DatabaseError by English message substring', () => {
+    const untyped = new DatabaseError('Invalid avatar attachment');
+    expect(() => translateBotProfileMutationError(untyped)).toThrow(untyped);
   });
 });

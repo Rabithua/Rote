@@ -49,15 +49,26 @@ describe('bot SQL access and block predicates', () => {
     expect(compiled.sql).toContain('FROM "bots" bot_row');
   });
 
-  test('subjectIsVisibleToViewer extends block predicates across bot actors and their human owners', () => {
+  test('subjectIsVisibleToViewer resolves viewer principals via uncorrelated InitPlan and extends blocks across bot owners', () => {
+    expect(subjectIsVisibleToViewer(users.id)).toBeUndefined();
+
     const viewerId = '11111111-1111-4111-8111-111111111111';
     const predicate = subjectIsVisibleToViewer(users.id, viewerId);
     expect(predicate).toBeDefined();
     const compiled = dialect.sqlToQuery(predicate!);
-    expect(compiled.sql).toContain('FROM "user_blocks" AS viewer_blocks');
-    expect(compiled.sql).toContain('vb."owner_id" = viewer_blocks."blockerId"');
-    expect(compiled.sql).toContain('sb."owner_id" = viewer_blocks."blockedId"');
-    expect(compiled.sql).toContain('sb."owner_id" = viewer_blocks."blockerId"');
-    expect(compiled.sql).toContain('vb."owner_id" = viewer_blocks."blockedId"');
+    const normalizedSql = compiled.sql.replace(/\s+/g, ' ');
+
+    expect(normalizedSql).toContain('FROM "user_blocks" AS viewer_blocks');
+    expect(normalizedSql).toContain(
+      'viewer_blocks."blockerId" IN ( SELECT $1::uuid UNION SELECT vb."owner_id" FROM "bots" vb WHERE vb."actor_user_id" = $2 )'
+    );
+    expect(normalizedSql).toContain(
+      'viewer_blocks."blockedId" IN ( SELECT $3::uuid UNION SELECT vb."owner_id" FROM "bots" vb WHERE vb."actor_user_id" = $4 )'
+    );
+    expect(normalizedSql).not.toContain('vb."owner_id" = viewer_blocks."blockerId"');
+    expect(normalizedSql).not.toContain('vb."owner_id" = viewer_blocks."blockedId"');
+    expect(normalizedSql).toContain('sb."owner_id" = viewer_blocks."blockedId"');
+    expect(normalizedSql).toContain('sb."owner_id" = viewer_blocks."blockerId"');
+    expect(compiled.params).toEqual([viewerId, viewerId, viewerId, viewerId]);
   });
 });

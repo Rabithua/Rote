@@ -6,7 +6,7 @@ import {
   releaseStorageObjectReferences,
   transferAttachmentStorageObjectsInTransaction,
 } from '../resources/service';
-import { DatabaseError } from '../utils/dbMethods/common';
+import { DATABASE_ERROR_CODES, DatabaseError } from '../utils/dbMethods/common';
 
 export type ProfileMediaUpdateInput = {
   avatar?: string | null;
@@ -66,7 +66,11 @@ export function resolveProfileAttachmentUrl(
   submittedUrl: string | null | undefined
 ): string {
   if (submittedUrl !== undefined && !attachmentMatchesUrl(attachment, submittedUrl)) {
-    throw new DatabaseError(`${field} URL does not match the supplied attachment`);
+    throw new DatabaseError(
+      `${field} URL does not match the supplied attachment`,
+      undefined,
+      DATABASE_ERROR_CODES.attachmentUrlMismatch
+    );
   }
   return profileAttachmentUrl(attachment);
 }
@@ -80,7 +84,11 @@ async function resolveAttachmentUrl(
   donorUserId?: string
 ): Promise<string> {
   if (!UUID_PATTERN.test(attachmentId)) {
-    throw new DatabaseError(`Invalid ${field} attachment`);
+    throw new DatabaseError(
+      `Invalid ${field} attachment`,
+      undefined,
+      DATABASE_ERROR_CODES.invalidAttachment
+    );
   }
   const hasDonor = Boolean(donorUserId && donorUserId !== userId);
   const ownerCondition = hasDonor
@@ -101,7 +109,11 @@ async function resolveAttachmentUrl(
     .for('update')) as ProfileAttachment[];
 
   if (!attachment) {
-    throw new DatabaseError(`Invalid ${field} attachment`);
+    throw new DatabaseError(
+      `Invalid ${field} attachment`,
+      undefined,
+      DATABASE_ERROR_CODES.invalidAttachment
+    );
   }
 
   const resolvedUrl = resolveProfileAttachmentUrl(field, attachment, submittedUrl);
