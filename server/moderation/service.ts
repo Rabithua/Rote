@@ -403,10 +403,25 @@ function extractModerationImageUrlFromPendingInput(
 
 async function fetchOwnedAttachmentImageUrls(params: {
   userId?: string;
+  ownerIds?: readonly string[];
   attachmentIds?: Array<string | null | undefined>;
   noteId?: string | null;
 }): Promise<string[]> {
-  if (!params.userId) return [];
+  const effectiveOwnerIds = Array.from(
+    new Set(
+      (params.ownerIds && params.ownerIds.length > 0
+        ? params.ownerIds
+        : params.userId
+          ? [params.userId]
+          : []
+      ).filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+    )
+  );
+  if (effectiveOwnerIds.length === 0) return [];
+  const ownerClause =
+    effectiveOwnerIds.length === 1
+      ? eq(attachments.userid, effectiveOwnerIds[0]!)
+      : inArray(attachments.userid, effectiveOwnerIds);
   const urls: string[] = [];
 
   const validIds = Array.from(
@@ -426,7 +441,7 @@ async function fetchOwnedAttachmentImageUrls(params: {
         details: attachments.details,
       })
       .from(attachments)
-      .where(and(inArray(attachments.id, validIds), eq(attachments.userid, params.userId)));
+      .where(and(inArray(attachments.id, validIds), ownerClause));
     for (const row of rows) {
       const candidate = extractModerationImageUrlFromAttachment(row);
       if (candidate) urls.push(candidate);
@@ -442,7 +457,7 @@ async function fetchOwnedAttachmentImageUrls(params: {
         details: attachments.details,
       })
       .from(attachments)
-      .where(and(eq(attachments.roteid, params.noteId), eq(attachments.userid, params.userId)));
+      .where(and(eq(attachments.roteid, params.noteId), ownerClause));
     for (const row of rows) {
       const candidate = extractModerationImageUrlFromAttachment(row);
       if (candidate) urls.push(candidate);
@@ -507,6 +522,7 @@ export async function assertProfileContentAllowed(params: {
   cover?: string | null;
   avatarAttachmentId?: string | null;
   coverAttachmentId?: string | null;
+  attachmentOwnerIds?: readonly string[];
   user?: ModerationUserContext;
   ip?: string | null;
 }) {
@@ -514,6 +530,7 @@ export async function assertProfileContentAllowed(params: {
 
   const attachmentUrls = await fetchOwnedAttachmentImageUrls({
     userId: params.user?.id,
+    ownerIds: params.attachmentOwnerIds,
     attachmentIds: [params.avatarAttachmentId, params.coverAttachmentId],
   });
   const imageUrls = dedupeHttpUrls([params.avatar, params.cover, ...attachmentUrls]);

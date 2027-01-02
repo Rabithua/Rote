@@ -207,11 +207,11 @@ adminUsersRouter.get('/roles/stats', authenticateJWT, requireSuperAdmin, async (
 
 const AdminUpdateBotZod = z.object({
   official: z.boolean().optional(),
-  status: z.enum(['active', 'disabled']).optional(),
+  adminDisabled: z.boolean().optional(),
   semanticIndexEnabled: z.boolean().optional(),
 });
 
-// 管理员更新 Bot 治理状态（official / status / semanticIndexEnabled）
+// 管理员更新 Bot 治理状态（official / adminDisabled / semanticIndexEnabled）
 adminUsersRouter.patch(
   '/bots/:botId',
   authenticateJWT,

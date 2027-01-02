@@ -41,6 +41,9 @@ export async function authenticateWithVerifiedPhone(claims: VerifiedPhoneClaims)
     .limit(1);
 
   if (existingUser) {
+    if (existingUser.accountType === 'bot') {
+      throw new PhoneVerificationError('bot_login_not_allowed', 'bot_login_not_allowed', 403);
+    }
     const payload = { userId: existingUser.id, username: existingUser.username };
     const [accessToken, refreshToken] = await Promise.all([
       generateAccessToken(payload),

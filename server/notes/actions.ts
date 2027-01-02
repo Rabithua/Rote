@@ -96,6 +96,28 @@ function scheduleUpdatedEffects(note: Rote, previousState: string, refreshLinkPr
   }
 }
 
+export async function inspectNoteCreateIdempotency(
+  userId: string,
+  idempotencyKey?: string
+): Promise<'new' | 'replay' | 'conflict'> {
+  if (!idempotencyKey) return 'new';
+  const [existing] = await db
+    .select({ id: rotes.id, authorid: rotes.authorid })
+    .from(rotes)
+    .where(eq(rotes.id, idempotencyKey))
+    .limit(1);
+  if (existing) {
+    return existing.authorid === userId ? 'replay' : 'conflict';
+  }
+  const [deleted] = await db
+    .select({ id: roteChanges.id })
+    .from(roteChanges)
+    .where(and(eq(roteChanges.originid, idempotencyKey), eq(roteChanges.action, 'DELETE')))
+    .limit(1);
+  if (deleted) return 'conflict';
+  return 'new';
+}
+
 export async function createUserNote(
   userId: string,
   input: CreateUserNoteInput,

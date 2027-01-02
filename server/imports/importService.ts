@@ -378,6 +378,23 @@ export async function planUserImport(userId: string, rawData: unknown) {
   return { noteIndexes: [...noteIndexes].sort((a, b) => a - b) };
 }
 
+export async function countActionableImportItems(
+  userId: string,
+  payload: ImportPayload
+): Promise<number> {
+  const noteIndexes = await getNoteIndexesRequiringImport(userId, payload);
+  const uniqueArticleIds = [...new Set(payload.articles.map((article) => article.id))];
+  if (uniqueArticleIds.length === 0) {
+    return noteIndexes.size;
+  }
+  const existingArticles = await db
+    .select({ id: articles.id })
+    .from(articles)
+    .where(and(eq(articles.authorId, userId), inArray(articles.id, uniqueArticleIds)));
+  const newArticlesCount = Math.max(0, uniqueArticleIds.length - existingArticles.length);
+  return noteIndexes.size + newArticlesCount;
+}
+
 async function getNoteIndexesRequiringImport(
   userId: string,
   payload: ImportPayload

@@ -7,7 +7,7 @@
  */
 import { eq } from 'drizzle-orm';
 import { users, type BotVisibility } from '../drizzle/schema';
-import { migrateExistingAccountToBot } from '../bots/repository';
+import { migrateExistingAccountToBot } from '../bots/migration';
 import db from '../utils/drizzle';
 
 function parseArgs(argv: string[]) {

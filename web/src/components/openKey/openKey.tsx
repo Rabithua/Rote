@@ -247,7 +247,7 @@ function OpenKeyItem({
               variant="ghost"
               size="icon"
               className="ml-auto size-8 shrink-0 cursor-pointer"
-              aria-label={t('edit')}
+              aria-label={t('moreActions')}
             >
               <Ellipsis className="size-4" />
             </Button>

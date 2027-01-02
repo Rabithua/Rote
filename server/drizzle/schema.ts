@@ -89,6 +89,7 @@ export const bots = pgTable(
       .$type<'active' | 'disabled'>()
       .notNull()
       .default('active'),
+    adminDisabled: boolean('admin_disabled').notNull().default(false),
     official: boolean('official').notNull().default(false),
     semanticIndexEnabled: boolean('semantic_index_enabled').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true, precision: 6 }).notNull().defaultNow(),

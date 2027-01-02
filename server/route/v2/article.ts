@@ -203,7 +203,7 @@ articlesRouter.post('/refs/:noteId', authenticateJWT, bodyTypeCheck, async (c: H
 
   await setNoteArticleId(noteId, articleIdToSet, user.id);
 
-  const article = await getNoteArticleCard(noteId);
+  const article = await getNoteArticleCard(noteId, user.id);
   return c.json(createResponse(article), 200);
 });
 

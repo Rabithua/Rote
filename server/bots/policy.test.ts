@@ -4,6 +4,7 @@ import {
   canViewerAccessBotProfile,
   canViewerSubscribeBot,
   hasBotUnreadNotes,
+  isBotOperational,
   isBotPubliclyDiscoverable,
   isBotSemanticIndexEligible,
   normalizeAndValidateBotOpenKeyPermissions,
@@ -15,36 +16,75 @@ import {
 import { BOT_ERROR_CODES, BotError } from './types';
 
 describe('bot visibility and access policy', () => {
+  const botId = 'bot-1';
   const ownerId = 'owner-1';
   const strangerId = 'user-2';
 
   test('active public and unlisted bots are readable and subscribable by anyone', () => {
     for (const visibility of ['public', 'unlisted'] as const) {
-      const bot = { ownerId, visibility, status: 'active' as const };
+      const bot = { actorUserId: botId, ownerId, visibility, status: 'active' as const };
+      expect(isBotOperational(bot)).toBe(true);
       expect(canViewerAccessBotProfile(bot, null)).toBe(true);
       expect(canViewerAccessBotProfile(bot, strangerId)).toBe(true);
       expect(canViewerSubscribeBot(bot, strangerId)).toBe(true);
     }
   });
 
-  test('owner_only bots are hidden from strangers and unauthenticated visitors', () => {
-    const bot = { ownerId, visibility: 'owner_only' as const, status: 'active' as const };
+  test('owner_only bots are hidden from strangers/anonymous but accessible to owner and self actor', () => {
+    const bot = {
+      actorUserId: botId,
+      ownerId,
+      visibility: 'owner_only' as const,
+      status: 'active' as const,
+    };
     expect(canViewerAccessBotProfile(bot, null)).toBe(false);
     expect(canViewerAccessBotProfile(bot, strangerId)).toBe(false);
     expect(canViewerSubscribeBot(bot, strangerId)).toBe(false);
     expect(canViewerAccessBotProfile(bot, ownerId)).toBe(true);
+    expect(canViewerAccessBotProfile(bot, botId)).toBe(true);
     expect(canViewerSubscribeBot(bot, ownerId)).toBe(true);
   });
 
   test('disabled bots remain visible to owner only and cannot be subscribed', () => {
-    const bot = { ownerId, visibility: 'public' as const, status: 'disabled' as const };
+    const bot = {
+      actorUserId: botId,
+      ownerId,
+      visibility: 'public' as const,
+      status: 'disabled' as const,
+    };
+    expect(isBotOperational(bot)).toBe(false);
     expect(canViewerAccessBotProfile(bot, strangerId)).toBe(false);
+    expect(canViewerAccessBotProfile(bot, botId)).toBe(false);
     expect(canViewerAccessBotProfile(bot, ownerId)).toBe(true);
     expect(canViewerSubscribeBot(bot, ownerId)).toBe(false);
     expect(canViewerSubscribeBot(bot, strangerId)).toBe(false);
   });
 
-  test('public discovery and semantic indexing eligibility enforce active public status', () => {
+  test('admin-suspended bots are non-operational even when owner status is active', () => {
+    const bot = {
+      actorUserId: botId,
+      ownerId,
+      visibility: 'public' as const,
+      status: 'active' as const,
+      adminDisabled: true,
+    };
+    expect(isBotOperational(bot)).toBe(false);
+    expect(canViewerAccessBotProfile(bot, null)).toBe(false);
+    expect(canViewerAccessBotProfile(bot, strangerId)).toBe(false);
+    expect(canViewerAccessBotProfile(bot, botId)).toBe(false);
+    expect(canViewerAccessBotProfile(bot, ownerId)).toBe(true);
+    expect(canViewerSubscribeBot(bot, ownerId)).toBe(false);
+    expect(canViewerSubscribeBot(bot, strangerId)).toBe(false);
+    expect(isBotPubliclyDiscoverable(bot)).toBe(false);
+    expect(
+      isBotSemanticIndexEligible({
+        ...bot,
+        semanticIndexEnabled: true,
+      })
+    ).toBe(false);
+  });
+
+  test('public discovery and semantic indexing eligibility enforce active non-suspended public status', () => {
     expect(isBotPubliclyDiscoverable({ visibility: 'public', status: 'active' })).toBe(true);
     expect(isBotPubliclyDiscoverable({ visibility: 'unlisted', status: 'active' })).toBe(false);
     expect(isBotPubliclyDiscoverable({ visibility: 'public', status: 'disabled' })).toBe(false);

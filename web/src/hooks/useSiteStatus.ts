@@ -67,6 +67,9 @@ interface SiteStatusData {
   passkey?: {
     enabled: boolean;
   };
+  bots?: {
+    enabled: boolean;
+  };
   ai?: {
     enabled: boolean;
     vectorEnabled: boolean;

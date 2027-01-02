@@ -3,7 +3,9 @@ import {
   collectOwnedAttachmentObjectKeys,
   completeClaimedUploadReservation,
   countObjectKeyReferences,
+  deleteAccountAndOwnedBotsInTransaction,
   effectiveOfficialStorageEnforcement,
+  prepareAccountResourceDeletion,
   reportedOfficialUsedBytes,
   reservationCleanupKeys,
   resolveOfficialStorageState,
@@ -106,6 +108,125 @@ describe('resource cleanup helpers', () => {
     expect(countObjectKeyReferences([...first, ...second])).toEqual(
       new Map([['users/user/uploads/shared.jpg', 2]])
     );
+  });
+
+  it('collects attachment keys across both bot and owner prefixes when transferred', () => {
+    expect(
+      collectOwnedAttachmentObjectKeys(
+        {
+          key: 'users/owner-1/uploads/avatar.jpg',
+          compressKey: 'users/bot-1/compressed/note.webp',
+          unrelated: 'users/stranger/uploads/foreign.jpg',
+        },
+        ['bot-1', 'owner-1']
+      )
+    ).toEqual(['users/owner-1/uploads/avatar.jpg', 'users/bot-1/compressed/note.webp']);
+  });
+
+  it('prepareAccountResourceDeletion queues bot objects/legacy keys and credits owner quota', async () => {
+    const ownerId = '11111111-1111-4111-8111-111111111111';
+    const botId = '22222222-2222-4222-8222-222222222222';
+    const outboxKeys: string[] = [];
+    let storageAccountCredited = false;
+    let selectCall = 0;
+
+    const tx = {
+      select: () => ({
+        from: () => ({
+          where: () => {
+            const idx = selectCall++;
+            if (idx === 0) {
+              // users lock
+              return { limit: () => ({ for: async () => [{ id: botId }] }) };
+            }
+            if (idx === 1) {
+              // bots owner lookup
+              return { limit: async () => [{ ownerId }] };
+            }
+            if (idx === 2) {
+              // resourceStorageObjects
+              return {
+                for: async () => [
+                  {
+                    storageIdentity: 'primary',
+                    objectKey: `users/${botId}/uploads/doc.png`,
+                    actualBytes: 4096n,
+                    billable: true,
+                  },
+                ],
+              };
+            }
+            if (idx === 3) {
+              // legacy attachments (including transferred owner-prefixed avatar)
+              return Promise.resolve([
+                {
+                  details: {
+                    key: `users/${ownerId}/uploads/bot-avatar.webp`,
+                  },
+                },
+              ]);
+            }
+            // active reservations
+            return { for: async () => [] };
+          },
+        }),
+      }),
+      insert: () => ({
+        values: (val: { objectKey: string }) => {
+          outboxKeys.push(val.objectKey);
+          return { onConflictDoUpdate: async () => undefined };
+        },
+      }),
+      delete: () => ({ where: async () => undefined }),
+      update: () => ({
+        set: () => ({
+          where: async () => {
+            storageAccountCredited = true;
+          },
+        }),
+      }),
+    };
+
+    await prepareAccountResourceDeletion(botId, tx);
+
+    expect(outboxKeys).toEqual([
+      `users/${ownerId}/uploads/bot-avatar.webp`,
+      `users/${botId}/uploads/doc.png`,
+    ]);
+    expect(storageAccountCredited).toBe(true);
+  });
+
+  it('deleteAccountAndOwnedBotsInTransaction cleans up owned bot actors before deleting owner', async () => {
+    const ownerId = '11111111-1111-4111-8111-111111111111';
+    const botId = '22222222-2222-4222-8222-222222222222';
+    let deleteCount = 0;
+    let selectCall = 0;
+
+    const tx = {
+      select: () => ({
+        from: () => ({
+          where: () => {
+            const idx = selectCall++;
+            if (idx === 0) {
+              // ownedBots query
+              return { for: async () => [{ actorUserId: botId }] };
+            }
+            // prepareAccountResourceDeletion calls for botId then ownerId:
+            // Return empty lockedUser so we focus on orchestration & deletion sequence
+            return { limit: () => ({ for: async () => [] }) };
+          },
+        }),
+      }),
+      delete: () => ({
+        where: async () => {
+          deleteCount += 1;
+        },
+      }),
+    };
+
+    await deleteAccountAndOwnedBotsInTransaction(tx, ownerId);
+    // 1 delete for owned bot shadow users + 1 delete for the owner user
+    expect(deleteCount).toBe(2);
   });
 });
 

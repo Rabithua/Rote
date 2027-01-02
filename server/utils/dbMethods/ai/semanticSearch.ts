@@ -147,6 +147,10 @@ export async function semanticSearch(params: {
                 ${requireVerifiedEmailForExplore ? sql`AND u."emailVerified" = true` : sql``}
             )
             AND NOT EXISTS (
+              SELECT 1 FROM "bots" b0
+              WHERE b0."actor_user_id" = r."authorid"
+            )
+            AND NOT EXISTS (
               SELECT 1 FROM "user_settings" us
               WHERE us."userid" = r."authorid" AND us."allowExplore" = false
             )
@@ -155,6 +159,7 @@ export async function semanticSearch(params: {
             SELECT 1 FROM "bots" b
             WHERE b."actor_user_id" = r."authorid"
               AND b."status" = 'active'
+              AND b."admin_disabled" = false
               AND b."visibility" = 'public'
               AND b."semantic_index_enabled" = true
           )

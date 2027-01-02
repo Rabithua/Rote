@@ -233,6 +233,11 @@ siteRouter.get('/status', async (c: HonoContext) => {
         enabled: securityConfig?.passkey?.enabled !== false,
       },
 
+      // Bot 能力标识（用于客户端显式探测托管 Bot 支持）
+      bots: {
+        enabled: true,
+      },
+
       // 客户端原生登录能力标识（旧版自建服缺少此字段时，iOS 自动回退网页登录）
       auth: (() => {
         const phoneConfig = getPhoneVerificationConfig();

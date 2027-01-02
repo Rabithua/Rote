@@ -1,4 +1,5 @@
 import { and, desc, eq, ilike, inArray, sql } from 'drizzle-orm';
+import { botProfileAccessCondition } from '../../bots/sqlPredicates';
 import { type Article, articles, rotes } from '../../drizzle/schema';
 import db from '../drizzle';
 import { lockSyncOwner, recordRoteChanges } from '../../sync/journal';
@@ -171,7 +172,8 @@ export async function findArticleById(
     const article = await db.query.articles.findFirst({
       where: (tbl, { and, eq }) => {
         const visible = subjectIsVisibleToViewer(tbl.authorId, viewerId);
-        return visible ? and(eq(tbl.id, id), visible) : eq(tbl.id, id);
+        const botAccess = botProfileAccessCondition(tbl.authorId, viewerId);
+        return visible ? and(eq(tbl.id, id), visible, botAccess) : and(eq(tbl.id, id), botAccess);
       },
       with: {
         author: {
@@ -254,7 +256,13 @@ export async function getNoteArticleCard(
 ): Promise<ArticleWithAuthor | null> {
   try {
     const note = await db.query.rotes.findFirst({
-      where: (tbl, { eq }) => eq(tbl.id, noteId),
+      where: (tbl, { and, eq }) => {
+        const visible = subjectIsVisibleToViewer(tbl.authorid, viewerId);
+        const botAccess = botProfileAccessCondition(tbl.authorid, viewerId);
+        return visible
+          ? and(eq(tbl.id, noteId), visible, botAccess)
+          : and(eq(tbl.id, noteId), botAccess);
+      },
       columns: { articleId: true },
     });
     if (!note?.articleId) return null;
@@ -262,9 +270,10 @@ export async function getNoteArticleCard(
     const article = await db.query.articles.findFirst({
       where: (tbl, { and, eq }) => {
         const visible = subjectIsVisibleToViewer(tbl.authorId, viewerId);
+        const botAccess = botProfileAccessCondition(tbl.authorId, viewerId);
         return visible
-          ? and(eq(tbl.id, note.articleId as any), visible)
-          : eq(tbl.id, note.articleId as any);
+          ? and(eq(tbl.id, note.articleId as any), visible, botAccess)
+          : and(eq(tbl.id, note.articleId as any), botAccess);
       },
       columns: {
         id: true,
@@ -301,7 +310,13 @@ export async function getArticleInNoteContext(
 ): Promise<ArticleWithAuthor | null> {
   try {
     const note = await db.query.rotes.findFirst({
-      where: (tbl, { eq }) => eq(tbl.id, noteId),
+      where: (tbl, { and, eq }) => {
+        const visible = subjectIsVisibleToViewer(tbl.authorid, viewerId);
+        const botAccess = botProfileAccessCondition(tbl.authorid, viewerId);
+        return visible
+          ? and(eq(tbl.id, noteId), visible, botAccess)
+          : and(eq(tbl.id, noteId), botAccess);
+      },
       columns: { articleId: true },
     });
     if (!note?.articleId) return null;
@@ -310,7 +325,10 @@ export async function getArticleInNoteContext(
     const article = await db.query.articles.findFirst({
       where: (tbl, { and, eq }) => {
         const visible = subjectIsVisibleToViewer(tbl.authorId, viewerId);
-        return visible ? and(eq(tbl.id, articleId), visible) : eq(tbl.id, articleId);
+        const botAccess = botProfileAccessCondition(tbl.authorId, viewerId);
+        return visible
+          ? and(eq(tbl.id, articleId), visible, botAccess)
+          : and(eq(tbl.id, articleId), botAccess);
       },
       with: {
         author: {

@@ -7,6 +7,7 @@ export const PRO_DEFAULT_BOT_LIMIT = 10;
 export const BOT_ERROR_CODES = {
   botLoginNotAllowed: 'bot_login_not_allowed',
   botDisabled: 'bot_disabled',
+  botSuspended: 'bot_suspended',
   botAllowExploreForbidden: 'bot_allow_explore_forbidden',
   botNotFound: 'bot_not_found',
   botNotSubscribable: 'bot_not_subscribable',
@@ -16,6 +17,7 @@ export const BOT_ERROR_CODES = {
   botOwnershipRequired: 'bot_ownership_required',
   botUsernameUnavailable: 'bot_username_unavailable',
   botInvalidPermissions: 'bot_invalid_permissions',
+  botInvalidAttachment: 'bot_invalid_attachment',
 } as const;
 
 export type BotErrorCode = (typeof BOT_ERROR_CODES)[keyof typeof BOT_ERROR_CODES];
@@ -41,6 +43,7 @@ export interface BotOwnerSummary {
 export interface PublicBotMetadata {
   visibility: BotVisibility;
   status: BotStatus;
+  adminDisabled: boolean;
   official: boolean;
   owner: {
     username: string;
@@ -96,6 +99,7 @@ export interface ManagedBotItem {
   description: string | null;
   visibility: BotVisibility;
   status: BotStatus;
+  adminDisabled: boolean;
   official: boolean;
   semanticIndexEnabled: boolean;
   latestNoteAt: string | null;

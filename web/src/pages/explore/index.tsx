@@ -42,6 +42,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { toast } from 'sonner';
 import useSWR from 'swr';
 const fetcher = (url: string) => fetch(url).then((res) => res.json());
 
@@ -88,6 +89,7 @@ const communityProjects = [
 
 function ExplorePage() {
   const { t } = useTranslation('translation', { keyPrefix: 'pages.explore' });
+  const { t: tDiscover } = useTranslation('translation', { keyPrefix: 'bots.discover' });
   const profile = useAtomValue(profileAtom);
   const devMockActive = import.meta.env.DEV && isBotMockEnabled();
   const isAuthenticated = Boolean(profile?.id) || devMockActive;
@@ -221,6 +223,7 @@ function ExplorePage() {
   const handleSelectExplore = () => {
     if (activeSource.kind === 'explore') {
       scrollToTop();
+      void refreshData();
       return;
     }
     setActiveSource({ kind: 'explore' });
@@ -287,11 +290,15 @@ function ExplorePage() {
   };
 
   const handleUnsubscribeBot = async (botId: string) => {
-    await unsubscribeFromBot(botId);
-    if (activeSource.kind === 'bot' && activeSource.botId === botId) {
-      setActiveSource({ kind: 'explore' });
+    try {
+      await unsubscribeFromBot(botId);
+      if (activeSource.kind === 'bot' && activeSource.botId === botId) {
+        setActiveSource({ kind: 'explore' });
+      }
+      await mutateSubscriptions();
+    } catch {
+      toast.error(tDiscover('actionFailed'));
     }
-    await mutateSubscriptions();
   };
 
   return (

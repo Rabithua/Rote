@@ -49,7 +49,11 @@ export function BotIcon({
       {icon}
     </button>
   ) : (
-    <span className="inline-flex shrink-0 items-center justify-center" aria-label={tooltipText}>
+    <span
+      role="img"
+      className="inline-flex shrink-0 items-center justify-center"
+      aria-label={tooltipText}
+    >
       {icon}
     </span>
   );

@@ -36,7 +36,9 @@ const CreateBotZod = z.object({
   nickname: z.string().trim().min(1, 'Nickname is required').max(100),
   description: z.string().max(500).nullable().optional(),
   avatar: NullableText,
+  avatarAttachmentId: z.string().uuid().nullable().optional(),
   cover: NullableText,
+  coverAttachmentId: z.string().uuid().nullable().optional(),
   visibility: BotVisibilityZod.optional(),
 });
 
@@ -177,7 +179,9 @@ botsRouter.post('/', async (c: HonoContext) => {
       nickname: input.nickname,
       description: input.description,
       avatar: input.avatar,
+      avatarAttachmentId: input.avatarAttachmentId,
       cover: input.cover,
+      coverAttachmentId: input.coverAttachmentId,
       visibility: input.visibility,
       ip: getClientIp(c),
     });

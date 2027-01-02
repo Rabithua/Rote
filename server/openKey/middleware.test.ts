@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, spyOn } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { Hono } from 'hono';
+import type { OpenKeyActorState } from '../bots/repository';
 import type { HonoVariables } from '../types/hono';
 import type { UsageLogData } from '../utils/dbMethods/apikey';
 
@@ -21,6 +22,8 @@ function createTestApp(options?: {
   missingOpenKey?: boolean;
   routeThrows?: boolean;
   lookupDurationMs?: number;
+  actorState?: OpenKeyActorState | null;
+  includeActorResolver?: boolean;
 }) {
   const openKeyId = randomUUID();
   const audits: UsageAudit[] = [];
@@ -46,6 +49,13 @@ function createTestApp(options?: {
       async logOpenKeyUsage(id, data) {
         audits.push({ openKeyId: id, data });
       },
+      ...(options?.includeActorResolver
+        ? {
+            async resolveActorState() {
+              return options.actorState ?? null;
+            },
+          }
+        : {}),
       now() {
         return currentTime;
       },
@@ -53,7 +63,7 @@ function createTestApp(options?: {
   );
   openKeyRouter.get('/resource', (c) => {
     if (options?.routeThrows) throw new Error('expected route failure');
-    return c.json({ ok: true }, 201);
+    return c.json({ ok: true, actorType: c.get('openKeyActor')?.accountType ?? null }, 201);
   });
 
   const app = new Hono<{ Variables: HonoVariables }>();
@@ -163,5 +173,72 @@ describe('OpenKey authentication middleware', () => {
     } finally {
       error.mockRestore();
     }
+  });
+
+  it('rejects zombie bot actors (account_type=bot without a bots row) with 403', async () => {
+    const fixture = createTestApp({
+      includeActorResolver: true,
+      actorState: { accountType: 'bot', bot: null },
+    });
+    const response = await fixture.app.request(`/openkey/resource?openkey=${fixture.openKeyId}`);
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      code: 1,
+      message: 'bot_disabled',
+      data: null,
+    });
+  });
+
+  it('rejects admin-suspended bots even when owner status is active', async () => {
+    const fixture = createTestApp({
+      includeActorResolver: true,
+      actorState: {
+        accountType: 'bot',
+        bot: {
+          actorUserId: randomUUID(),
+          ownerId: randomUUID(),
+          visibility: 'public',
+          status: 'active',
+          adminDisabled: true,
+          official: false,
+          semanticIndexEnabled: false,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      },
+    });
+    const response = await fixture.app.request(`/openkey/resource?openkey=${fixture.openKeyId}`);
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      code: 1,
+      message: 'bot_disabled',
+      data: null,
+    });
+  });
+
+  it('allows operational bot OpenKeys and attaches actor state to context', async () => {
+    const fixture = createTestApp({
+      includeActorResolver: true,
+      actorState: {
+        accountType: 'bot',
+        bot: {
+          actorUserId: randomUUID(),
+          ownerId: randomUUID(),
+          visibility: 'owner_only',
+          status: 'active',
+          adminDisabled: false,
+          official: false,
+          semanticIndexEnabled: false,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      },
+    });
+    const response = await fixture.app.request(`/openkey/resource?openkey=${fixture.openKeyId}`);
+
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual({ ok: true, actorType: 'bot' });
   });
 });

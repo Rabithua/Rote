@@ -52,6 +52,7 @@ export async function consumeSourceEvents(pageSize = 100) {
               ownerId: bots.ownerId,
               visibility: bots.visibility,
               status: bots.status,
+              adminDisabled: bots.adminDisabled,
               semanticIndexEnabled: bots.semanticIndexEnabled,
             })
             .from(bots)

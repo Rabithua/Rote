@@ -59,10 +59,7 @@ export default function ExploreBotStrip({
   }
 
   return (
-    <div
-      className="flex min-w-0 flex-1 items-center gap-2"
-      onClick={(event) => event.stopPropagation()}
-    >
+    <div className="flex min-w-0 flex-1 items-center gap-2">
       {/* Keep Rote Web's original flat NavBar title */}
       <button
         type="button"
@@ -149,6 +146,16 @@ export default function ExploreBotStrip({
                               event.preventDefault();
                               event.stopPropagation();
                               setMenuBotId(bot.botId);
+                            }}
+                            onKeyDown={(event) => {
+                              if (
+                                event.key === 'ContextMenu' ||
+                                (event.key === 'F10' && event.shiftKey)
+                              ) {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                setMenuBotId(bot.botId);
+                              }
                             }}
                             aria-label={displayName}
                             aria-pressed={isSelected}
