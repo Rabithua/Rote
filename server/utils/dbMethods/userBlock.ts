@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
-import { userBlocks, users } from '../../drizzle/schema';
+import { userBlocks, userBotSubscriptions, users } from '../../drizzle/schema';
 import db from '../drizzle';
 import { DatabaseError } from './common';
 
@@ -20,12 +20,23 @@ export interface BlockedUserSummary {
 
 export async function createUserBlock(blockerId: string, blockedId: string): Promise<void> {
   try {
-    await db
-      .insert(userBlocks)
-      .values({ blockerId, blockedId })
-      .onConflictDoNothing({
-        target: [userBlocks.blockerId, userBlocks.blockedId],
-      });
+    await db.transaction(async (tx) => {
+      await tx
+        .insert(userBlocks)
+        .values({ blockerId, blockedId })
+        .onConflictDoNothing({
+          target: [userBlocks.blockerId, userBlocks.blockedId],
+        });
+      // Blocking a Bot automatically removes the blocker's subscription to it.
+      await tx
+        .delete(userBotSubscriptions)
+        .where(
+          and(
+            eq(userBotSubscriptions.subscriberId, blockerId),
+            eq(userBotSubscriptions.botUserId, blockedId)
+          )
+        );
+    });
   } catch (error) {
     throw new DatabaseError('Failed to block user', error);
   }

@@ -3,6 +3,8 @@ import { HTTPException } from 'hono/http-exception';
 import type { HonoContext, HonoVariables } from '../types/hono';
 import openKeyErrors from '../route/v2/openKey/errorCodes.json';
 import { getClientIp } from '../utils/main';
+import { findBotRecordByActorId } from '../bots/repository';
+import { BOT_ERROR_CODES } from '../bots/types';
 import {
   getOneOpenKey as getOneOpenKeyFromDatabase,
   logOpenKeyUsage as logOpenKeyUsageToDatabase,
@@ -16,12 +18,14 @@ type OpenKeyRecord = NonNullable<HonoVariables['openKey']>;
 export interface OpenKeyMiddlewareDependencies {
   getOneOpenKey(id: string): Promise<OpenKeyRecord>;
   logOpenKeyUsage(openKeyId: string, data: UsageLogData): Promise<void>;
+  findBotByActorId?: typeof findBotRecordByActorId;
   now(): number;
 }
 
 const defaultDependencies: OpenKeyMiddlewareDependencies = {
   getOneOpenKey: getOneOpenKeyFromDatabase,
   logOpenKeyUsage: logOpenKeyUsageToDatabase,
+  findBotByActorId: findBotRecordByActorId,
   now: Date.now,
 };
 
@@ -42,6 +46,13 @@ export function createOpenKeyMiddleware(
     const startTime = dependencies.now();
     const credential = credentialResult.data;
     const openKey = await dependencies.getOneOpenKey(credential);
+
+    if (dependencies.findBotByActorId) {
+      const bot = await dependencies.findBotByActorId(openKey.userid);
+      if (bot && bot.status !== 'active') {
+        throw new HTTPException(403, { message: BOT_ERROR_CODES.botDisabled });
+      }
+    }
 
     c.set('openKey', openKey);
 

@@ -4,12 +4,29 @@ import NavBar from '@/components/layout/navBar';
 import LoadingPlaceholder from '@/components/others/LoadingPlaceholder';
 import RandomCat from '@/components/others/RandomCat';
 import RoteList from '@/components/rote/roteList';
+import DiscoverBotsDialog from '@/features/bots/DiscoverBotsDialog';
+import ExploreBotStrip from '@/features/bots/ExploreBotStrip';
+import {
+  fetchSubscribedBots,
+  markBotAsRead,
+  markBotsAsReadBatch,
+  unsubscribeFromBot,
+} from '@/features/bots/api';
+import {
+  BOT_UNREAD_DIGEST_MIN_SUBSCRIBED,
+  BOT_UNREAD_DIGEST_MIN_UNREAD,
+  type ExploreFeedSource,
+  type SubscribedBotItem,
+  type SubscribedBotsResponse,
+} from '@/features/bots/types';
 import { useSiteStatus } from '@/hooks/useSiteStatus';
 import ContainerWithSideBar from '@/layout/ContainerWithSideBar';
+import { profileAtom } from '@/state/profile';
 import type { ApiGetRotesParams, Rotes } from '@/types/main';
 import { useAPIInfinite } from '@/utils/fetcher';
 import { formatTimeAgo } from '@/utils/main';
 import { getRotesV2 } from '@/utils/roteApi';
+import { useAtomValue } from 'jotai';
 import {
   Activity,
   ArrowUpRight,
@@ -17,12 +34,12 @@ import {
   Eye,
   GitFork,
   Github,
-  Globe2,
   MessageCircleQuestionIcon,
   MonitorPlay,
   RefreshCw,
   Star,
 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import useSWR from 'swr';
@@ -71,20 +88,108 @@ const communityProjects = [
 
 function ExplorePage() {
   const { t } = useTranslation('translation', { keyPrefix: 'pages.explore' });
+  const profile = useAtomValue(profileAtom);
+  const isAuthenticated = Boolean(profile?.id);
 
-  const getPropsPublic = (
-    pageIndex: number,
-    _previousPageData: Rotes | null
-  ): ApiGetRotesParams | null => ({
-    apiType: 'public',
-    params: {
-      limit: 20,
-      skip: pageIndex * 20,
+  const [activeSource, setActiveSource] = useState<ExploreFeedSource>({ kind: 'explore' });
+  const [discoverOpen, setDiscoverOpen] = useState(false);
+  const [sessionOrderIds, setSessionOrderIds] = useState<string[]>([]);
+  const [unreadDigestLocked, setUnreadDigestLocked] = useState(false);
+
+  const { data: subscriptionsData, mutate: mutateSubscriptions } = useSWR<SubscribedBotsResponse>(
+    isAuthenticated ? ['/bots/subscriptions', profile?.id] : null,
+    () => fetchSubscribedBots(),
+    { revalidateOnFocus: true }
+  );
+
+  // Maintain stable session avatar order (no jumping when a dot clears silently).
+  useEffect(() => {
+    const items = subscriptionsData?.items ?? [];
+    if (items.length === 0) {
+      setSessionOrderIds([]);
+      return;
+    }
+    const serverIds = items.map((item) => item.botId);
+    setSessionOrderIds((prev) => {
+      if (prev.length === 0) return serverIds;
+      const kept = prev.filter((id) => serverIds.includes(id));
+      const added = serverIds.filter((id) => !kept.includes(id));
+      return [...added, ...kept];
+    });
+  }, [subscriptionsData]);
+
+  // Reset source if signed out or active bot was removed
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setActiveSource({ kind: 'explore' });
+      setUnreadDigestLocked(false);
+      setSessionOrderIds([]);
+      return;
+    }
+    if (
+      activeSource.kind === 'bot' &&
+      subscriptionsData &&
+      !subscriptionsData.items.some((item) => item.botId === activeSource.botId)
+    ) {
+      setActiveSource({ kind: 'explore' });
+    }
+  }, [isAuthenticated, activeSource, subscriptionsData]);
+
+  const orderedBots = useMemo(() => {
+    const items = subscriptionsData?.items ?? [];
+    const byId = new Map(items.map((item) => [item.botId, item]));
+    const ordered = sessionOrderIds
+      .map((id) => byId.get(id))
+      .filter((item): item is SubscribedBotItem => Boolean(item));
+    if (ordered.length === items.length) return ordered;
+    const seen = new Set(ordered.map((item) => item.botId));
+    return [...ordered, ...items.filter((item) => !seen.has(item.botId))];
+  }, [subscriptionsData, sessionOrderIds]);
+
+  const unreadBots = useMemo(() => orderedBots.filter((item) => item.hasUnread), [orderedBots]);
+  const meetsDigestThreshold =
+    orderedBots.length >= BOT_UNREAD_DIGEST_MIN_SUBSCRIBED &&
+    unreadBots.length >= BOT_UNREAD_DIGEST_MIN_UNREAD;
+  const showUnreadDigest = isAuthenticated && (meetsDigestThreshold || unreadDigestLocked);
+
+  const getFeedParams = useCallback(
+    (pageIndex: number, _previousPageData: Rotes | null): ApiGetRotesParams | null => {
+      if (activeSource.kind === 'bot') {
+        return {
+          apiType: 'userPublic',
+          viewerScope: profile?.id,
+          params: {
+            username: activeSource.username,
+            limit: 20,
+            skip: pageIndex * 20,
+          },
+        };
+      }
+      if (activeSource.kind === 'unread_digest') {
+        return {
+          apiType: 'botUnread',
+          viewerScope: profile?.id,
+          params: {
+            botIds: activeSource.lockedBotIds,
+            limit: 20,
+            skip: pageIndex * 20,
+          },
+        };
+      }
+      return {
+        apiType: 'public',
+        viewerScope: profile?.id,
+        params: {
+          limit: 20,
+          skip: pageIndex * 20,
+        },
+      };
     },
-  });
+    [activeSource, profile?.id]
+  );
 
   const { data, mutate, loadMore, isLoading, isValidating } = useAPIInfinite(
-    getPropsPublic,
+    getFeedParams,
     getRotesV2,
     {
       initialSize: 0,
@@ -92,11 +197,102 @@ function ExplorePage() {
     }
   );
 
-  const refreshData = () => {
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const refreshData = async () => {
     if (isLoading || isValidating) {
       return;
     }
-    mutate();
+    if (activeSource.kind !== 'unread_digest') {
+      setUnreadDigestLocked(false);
+    }
+    await mutate();
+    if (isAuthenticated) {
+      const fresh = await mutateSubscriptions();
+      if (fresh?.items) {
+        setSessionOrderIds(fresh.items.map((item) => item.botId));
+      }
+    }
+  };
+
+  const handleSelectExplore = () => {
+    if (activeSource.kind === 'explore') {
+      scrollToTop();
+      return;
+    }
+    setUnreadDigestLocked(false);
+    setActiveSource({ kind: 'explore' });
+  };
+
+  const handleSelectBot = (bot: SubscribedBotItem) => {
+    if (activeSource.kind === 'bot' && activeSource.botId === bot.botId) {
+      scrollToTop();
+      return;
+    }
+    setUnreadDigestLocked(false);
+    setActiveSource({ kind: 'bot', botId: bot.botId, username: bot.username });
+
+    if (bot.hasUnread) {
+      // Silently clear dot locally without altering session avatar order
+      void mutateSubscriptions(
+        (current) => {
+          if (!current) return current;
+          const items = current.items.map((item) =>
+            item.botId === bot.botId
+              ? { ...item, hasUnread: false, lastReadAt: item.latestNoteAt ?? item.lastReadAt }
+              : item
+          );
+          return {
+            ...current,
+            items,
+            unreadBotCount: items.filter((item) => item.hasUnread).length,
+          };
+        },
+        { revalidate: false }
+      );
+      void markBotAsRead(bot.botId, bot.latestNoteAt).catch(() => undefined);
+    }
+  };
+
+  const handleSelectUnreadDigest = () => {
+    if (activeSource.kind === 'unread_digest') {
+      scrollToTop();
+      return;
+    }
+    const targetIds = unreadBots.map((item) => item.botId);
+    setUnreadDigestLocked(true);
+    setActiveSource({ kind: 'unread_digest', lockedBotIds: targetIds });
+
+    if (targetIds.length > 0) {
+      const targetSet = new Set(targetIds);
+      void mutateSubscriptions(
+        (current) => {
+          if (!current) return current;
+          const items = current.items.map((item) =>
+            targetSet.has(item.botId)
+              ? { ...item, hasUnread: false, lastReadAt: item.latestNoteAt ?? item.lastReadAt }
+              : item
+          );
+          return {
+            ...current,
+            items,
+            unreadBotCount: items.filter((item) => item.hasUnread).length,
+          };
+        },
+        { revalidate: false }
+      );
+      void markBotsAsReadBatch(targetIds).catch(() => undefined);
+    }
+  };
+
+  const handleUnsubscribeBot = async (botId: string) => {
+    await unsubscribeFromBot(botId);
+    if (activeSource.kind === 'bot' && activeSource.botId === botId) {
+      setActiveSource({ kind: 'explore' });
+    }
+    await mutateSubscriptions();
   };
 
   return (
@@ -111,13 +307,25 @@ function ExplorePage() {
         </div>
       }
     >
-      <NavBar title={t('title')} icon={<Globe2 className="size-5" />} onNavClick={refreshData}>
-        {isLoading ||
-          (isValidating && (
-            <RefreshCw className="text-primary ml-auto size-4 animate-spin duration-300" />
-          ))}
+      <NavBar onNavClick={() => void refreshData()}>
+        <ExploreBotStrip
+          exploreTitle={t('title')}
+          isAuthenticated={isAuthenticated}
+          activeSource={activeSource}
+          orderedBots={orderedBots}
+          showUnreadDigest={showUnreadDigest}
+          hasAnyUnread={unreadBots.length > 0}
+          onSelectExplore={handleSelectExplore}
+          onSelectUnreadDigest={handleSelectUnreadDigest}
+          onSelectBot={handleSelectBot}
+          onOpenDiscover={() => setDiscoverOpen(true)}
+          onUnsubscribeBot={(botId) => void handleUnsubscribeBot(botId)}
+        />
+        {(isLoading || isValidating) && (
+          <RefreshCw className="text-primary ml-auto size-4 shrink-0 animate-spin duration-300" />
+        )}
       </NavBar>
-      <Announcement />
+      {activeSource.kind === 'explore' && <Announcement />}
       <RoteList
         data={data}
         loadMore={loadMore}
@@ -125,6 +333,16 @@ function ExplorePage() {
         isValidating={isValidating}
         showAuthorActions
       />
+      {isAuthenticated && (
+        <DiscoverBotsDialog
+          open={discoverOpen}
+          onOpenChange={setDiscoverOpen}
+          subscribedBots={orderedBots}
+          onSubscriptionsChanged={async () => {
+            await mutateSubscriptions();
+          }}
+        />
+      )}
     </ContainerWithSideBar>
   );
 }

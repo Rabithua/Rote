@@ -54,6 +54,14 @@ export async function getRotesV2(props: ApiGetRotesParams) {
       }
     }
 
+    case 'botUnread': {
+      return get('/bots/feed/unread', {
+        limit: params?.limit,
+        skip: params?.skip,
+        ...(params?.botIds && params.botIds.length > 0 ? { botIds: params.botIds.join(',') } : {}),
+      }).then((res) => res.data);
+    }
+
     default:
       throw new Error('Unknown API type');
   }

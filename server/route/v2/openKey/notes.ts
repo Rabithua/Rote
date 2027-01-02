@@ -1,6 +1,9 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
+import { consumeBotPublishQuota } from '../../../bots/rateLimit';
+import { findBotRecordByActorId } from '../../../bots/repository';
+import { BotError } from '../../../bots/types';
 import { assertPublicNoteContentAllowed } from '../../../moderation/service';
 import { createUserNote, deleteUserNote, updateUserNote } from '../../../notes/actions';
 import type { HonoContext, HonoVariables } from '../../../types/hono';
@@ -37,8 +40,22 @@ function parsedArchived(value: string | undefined): boolean | undefined {
   return value === undefined ? undefined : value === 'true';
 }
 
+async function enforceBotPublishRateLimit(actorUserId: string) {
+  const bot = await findBotRecordByActorId(actorUserId);
+  if (!bot) return;
+  try {
+    await consumeBotPublishQuota(actorUserId);
+  } catch (error) {
+    if (error instanceof BotError) {
+      throw new HTTPException(error.status, { message: error.code });
+    }
+    throw error;
+  }
+}
+
 async function createNoteFromBody(c: HonoContext) {
   const openKey = requireOpenKey(c);
+  await enforceBotPublishRateLimit(openKey.userid);
   const input = NoteCreateZod.parse(await c.req.json());
   const identity = c.req.header('Idempotency-Key')?.toLowerCase();
   if (identity !== undefined && !isValidUUID(identity))
@@ -68,6 +85,7 @@ async function createNoteFromBody(c: HonoContext) {
 router.get('/notes/create', requireOpenKeyPerm('SENDROTE'), async (c: HonoContext) => {
   markConvenienceNoteCreate(c);
   const openKey = requireOpenKey(c);
+  await enforceBotPublishRateLimit(openKey.userid);
   const input = NoteCreateZod.parse({
     content: c.req.query('content'),
     title: c.req.query('title'),

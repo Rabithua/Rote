@@ -4,6 +4,7 @@ import type { User } from '../drizzle/schema';
 import {
   attachments,
   billingGrants,
+  bots,
   resourceStorageAccounts,
   resourceManagementState,
   resourceStorageObjects,
@@ -207,24 +208,51 @@ function grantIsUsable(grant: typeof billingGrants.$inferSelect | null, now: Dat
   );
 }
 
+async function resolveQuotaAccountUser(
+  executor: Pick<typeof db, 'select'>,
+  userId: string
+): Promise<{ quotaUserId: string; role: string } | null> {
+  const [bot] = await executor
+    .select({ ownerId: bots.ownerId })
+    .from(bots)
+    .where(eq(bots.actorUserId, userId))
+    .limit(1);
+  const targetId = bot?.ownerId ?? userId;
+  const [targetUser] = await executor
+    .select({ id: users.id, role: users.role })
+    .from(users)
+    .where(eq(users.id, targetId))
+    .limit(1);
+  if (!targetUser) return null;
+  return { quotaUserId: targetUser.id, role: targetUser.role };
+}
+
 async function resolveStateWithExecutor(
   executor: Pick<typeof db, 'select'>,
   user: Pick<User, 'id' | 'role'>,
   now: Date
 ): Promise<ResourceState> {
+  const quotaTarget = await resolveQuotaAccountUser(executor, user.id);
+  const effectiveUserId = quotaTarget?.quotaUserId ?? user.id;
+  const effectiveRole = quotaTarget?.role ?? user.role;
+
   if (billingConfig.enabled) {
     const [[grant], [account], [keyCount], [managementState], rolePolicies, userOverrides] =
       await Promise.all([
-        executor.select().from(billingGrants).where(eq(billingGrants.userId, user.id)).limit(1),
+        executor
+          .select()
+          .from(billingGrants)
+          .where(eq(billingGrants.userId, effectiveUserId))
+          .limit(1),
         executor
           .select()
           .from(resourceStorageAccounts)
-          .where(eq(resourceStorageAccounts.userId, user.id))
+          .where(eq(resourceStorageAccounts.userId, effectiveUserId))
           .limit(1),
         executor
           .select({ value: count() })
           .from(userOpenKeys)
-          .where(eq(userOpenKeys.userid, user.id)),
+          .where(eq(userOpenKeys.userid, effectiveUserId)),
         executor
           .select({ reconciliationStatus: resourceManagementState.reconciliationStatus })
           .from(resourceManagementState)
@@ -236,7 +264,7 @@ async function resolveStateWithExecutor(
             effect: rolePermissionPolicies.effect,
           })
           .from(rolePermissionPolicies)
-          .where(eq(rolePermissionPolicies.role, user.role)),
+          .where(eq(rolePermissionPolicies.role, effectiveRole)),
         executor
           .select({
             permission: userPermissionOverrides.permission,
@@ -244,7 +272,7 @@ async function resolveStateWithExecutor(
             expiresAt: userPermissionOverrides.expiresAt,
           })
           .from(userPermissionOverrides)
-          .where(eq(userPermissionOverrides.userid, user.id)),
+          .where(eq(userPermissionOverrides.userid, effectiveUserId)),
       ]);
     const existingCount = Number(keyCount?.value ?? 0);
     const enforcement = effectiveOfficialStorageEnforcement(
@@ -260,14 +288,14 @@ async function resolveStateWithExecutor(
     const used = account?.usedBytes ?? BigInt(0);
     const reserved = account?.reservedBytes ?? BigInt(0);
     const capabilities = resolveCapabilitiesFromRecords({
-      role: user.role,
+      role: effectiveRole,
       rolePolicies,
       userOverrides,
       billingGrant: grant ?? null,
       now,
     });
     const unlimitedStorage = capabilities['resource.storage.unlimited'].allowed;
-    const roleExempt = isRoleExempt(user.role);
+    const roleExempt = isRoleExempt(effectiveRole);
     return {
       management: 'official',
       source:
@@ -369,9 +397,11 @@ export async function reserveStorageBytes(userId: string, bytes: bigint): Promis
         throw new ResourcePolicyError(RESOURCE_ERROR_CODES.storageQuotaExceeded, 413);
       }
     }
+    const quotaUserId =
+      (await resolveQuotaAccountUser(transaction as any, userId))?.quotaUserId ?? userId;
     await transaction
       .insert(resourceStorageAccounts)
-      .values({ userId, reservedBytes: bytes })
+      .values({ userId: quotaUserId, reservedBytes: bytes })
       .onConflictDoUpdate({
         target: resourceStorageAccounts.userId,
         set: {
@@ -427,13 +457,16 @@ async function cancelLockedUploadReservation(
   const cleanupAt = reservationCleanupNotBefore(reservation, now);
   const releaseChargeNow = cleanupAt.getTime() <= now.getTime();
   if (releaseChargeNow) {
+    const quotaUserId =
+      (await resolveQuotaAccountUser(transaction as any, reservation.userId))?.quotaUserId ??
+      reservation.userId;
     await transaction
       .update(resourceStorageAccounts)
       .set({
         reservedBytes: sql`GREATEST(0, ${resourceStorageAccounts.reservedBytes} - ${reservation.reservedBytes})`,
         updatedAt: now,
       })
-      .where(eq(resourceStorageAccounts.userId, reservation.userId));
+      .where(eq(resourceStorageAccounts.userId, quotaUserId));
   }
   await enqueueStorageObjectCleanup(
     transaction,
@@ -665,6 +698,9 @@ export async function createUploadReservation(params: {
         throw new ResourcePolicyError(RESOURCE_ERROR_CODES.storageQuotaExceeded, 413);
       }
     }
+    const quotaUserId =
+      (await resolveQuotaAccountUser(transaction as any, params.userId))?.quotaUserId ??
+      params.userId;
     const grant = billingConfig.enabled
       ? ((
           await transaction
@@ -674,7 +710,7 @@ export async function createUploadReservation(params: {
               entitlementExpiresAt: billingGrants.entitlementExpiresAt,
             })
             .from(billingGrants)
-            .where(eq(billingGrants.userId, params.userId))
+            .where(eq(billingGrants.userId, quotaUserId))
             .limit(1)
         )[0] ?? null)
       : null;
@@ -691,7 +727,7 @@ export async function createUploadReservation(params: {
     });
     await transaction
       .insert(resourceStorageAccounts)
-      .values({ userId: params.userId, reservedBytes })
+      .values({ userId: quotaUserId, reservedBytes })
       .onConflictDoUpdate({
         target: resourceStorageAccounts.userId,
         set: {
@@ -731,6 +767,9 @@ export async function appendUploadReservation(params: {
     if (existing && (existing.userId !== params.userId || existing.status !== 'pending')) {
       throw new ResourcePolicyError(RESOURCE_ERROR_CODES.uploadManifestMismatch);
     }
+    const quotaUserId =
+      (await resolveQuotaAccountUser(transaction as any, params.userId))?.quotaUserId ??
+      params.userId;
     if (existing?.expiresAt && existing.expiresAt.getTime() <= now.getTime()) {
       await transaction
         .update(resourceStorageAccounts)
@@ -738,7 +777,7 @@ export async function appendUploadReservation(params: {
           reservedBytes: sql`GREATEST(0, ${resourceStorageAccounts.reservedBytes} - ${existing.reservedBytes})`,
           updatedAt: now,
         })
-        .where(eq(resourceStorageAccounts.userId, params.userId));
+        .where(eq(resourceStorageAccounts.userId, quotaUserId));
       await enqueueStorageObjectCleanup(
         transaction,
         reservationCleanupKeys(existing.manifest as UploadReservationManifestItem[], true)
@@ -760,7 +799,7 @@ export async function appendUploadReservation(params: {
       const [currentGrant] = await transaction
         .select({ revision: billingGrants.revision, status: billingGrants.status })
         .from(billingGrants)
-        .where(eq(billingGrants.userId, params.userId))
+        .where(eq(billingGrants.userId, quotaUserId))
         .limit(1);
       if (
         currentGrant &&
@@ -774,7 +813,7 @@ export async function appendUploadReservation(params: {
             reservedBytes: sql`GREATEST(0, ${resourceStorageAccounts.reservedBytes} - ${existing.reservedBytes})`,
             updatedAt: now,
           })
-          .where(eq(resourceStorageAccounts.userId, params.userId));
+          .where(eq(resourceStorageAccounts.userId, quotaUserId));
         await enqueueStorageObjectCleanup(
           transaction,
           reservationCleanupKeys(existing.manifest as UploadReservationManifestItem[], true)
@@ -813,7 +852,7 @@ export async function appendUploadReservation(params: {
                 entitlementExpiresAt: billingGrants.entitlementExpiresAt,
               })
               .from(billingGrants)
-              .where(eq(billingGrants.userId, params.userId))
+              .where(eq(billingGrants.userId, quotaUserId))
               .limit(1)
           )[0]
         : null;
@@ -830,7 +869,7 @@ export async function appendUploadReservation(params: {
     }
     await transaction
       .insert(resourceStorageAccounts)
-      .values({ userId: params.userId, reservedBytes: params.reserveBytes })
+      .values({ userId: quotaUserId, reservedBytes: params.reserveBytes })
       .onConflictDoUpdate({
         target: resourceStorageAccounts.userId,
         set: {
@@ -1052,9 +1091,12 @@ export async function completeUploadReservation(
         .map((object) => object.stagingKey),
       reservation.credentialExpiresAt ?? new Date()
     );
+    const finalizeQuotaUserId =
+      (await resolveQuotaAccountUser(transaction as any, params.userId))?.quotaUserId ??
+      params.userId;
     await transaction
       .insert(resourceStorageAccounts)
-      .values({ userId: params.userId, usedBytes: actualBillable })
+      .values({ userId: finalizeQuotaUserId, usedBytes: actualBillable })
       .onConflictDoUpdate({
         target: resourceStorageAccounts.userId,
         set: {
@@ -1153,9 +1195,12 @@ export async function completeClaimedUploadReservation(
       .map((object) => object.stagingKey),
     reservation.credentialExpiresAt ?? new Date()
   );
+  const claimedQuotaUserId =
+    (await resolveQuotaAccountUser(transactionOverride as any, params.userId))?.quotaUserId ??
+    params.userId;
   await transactionOverride
     .insert(resourceStorageAccounts)
-    .values({ userId: params.userId, usedBytes: actualBillable })
+    .values({ userId: claimedQuotaUserId, usedBytes: actualBillable })
     .onConflictDoUpdate({
       target: resourceStorageAccounts.userId,
       set: {
@@ -1225,13 +1270,15 @@ export async function releaseStorageObjectReferences(
         });
     }
     if (released > BigInt(0)) {
+      const releaseQuotaUserId =
+        (await resolveQuotaAccountUser(transaction as any, userId))?.quotaUserId ?? userId;
       await transaction
         .update(resourceStorageAccounts)
         .set({
           usedBytes: sql`GREATEST(0, ${resourceStorageAccounts.usedBytes} - ${released})`,
           updatedAt: new Date(),
         })
-        .where(eq(resourceStorageAccounts.userId, userId));
+        .where(eq(resourceStorageAccounts.userId, releaseQuotaUserId));
     }
     return trackedKeys;
   };

@@ -26,6 +26,9 @@ export async function completeOAuthLogin(
     const registrationToken = await beginOAuthRegistration(providerName, oauthUser, context);
     return c.redirect(getOAuthRegistrationUrl(context, registrationToken));
   }
+  if (user.accountType === 'bot') {
+    return c.json({ code: 403, message: 'bot_login_not_allowed', data: null }, 403);
+  }
 
   const payload = { userId: user.id, username: user.username };
   const [accessToken, refreshToken] = await Promise.all([

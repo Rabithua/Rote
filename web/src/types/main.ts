@@ -48,6 +48,8 @@ export type Rote = {
     avatar: string;
     certified?: boolean;
     emailVerified?: boolean;
+    isBot?: boolean;
+    botOfficial?: boolean;
   };
   attachments: (Attachment | File)[];
   reactions: Reaction[];
@@ -123,6 +125,8 @@ export type Article = {
     avatar: string | null;
     certified?: boolean;
     emailVerified?: boolean;
+    isBot?: boolean;
+    botOfficial?: boolean;
   };
 };
 
@@ -164,6 +168,18 @@ export type Profile =
       createdAt: string;
       updatedAt: string;
       certified?: boolean;
+      isBot?: boolean;
+      botOfficial?: boolean;
+      bot?: {
+        visibility: 'public' | 'unlisted' | 'owner_only';
+        status: 'active' | 'disabled';
+        official: boolean;
+        owner: {
+          username: string;
+          nickname: string | null;
+        };
+        viewerHasSubscribed?: boolean;
+      } | null;
       viewerHasBlocked?: boolean;
       allowExplore?: boolean;
       hasPassword?: boolean;
@@ -239,10 +255,11 @@ export type TempState = {
 
 export type ApiGetRotesParams = {
   archived?: boolean;
-  apiType?: 'mine' | 'public' | 'userPublic';
+  apiType?: 'mine' | 'public' | 'userPublic' | 'botUnread';
   viewerScope?: string;
   params?: {
     username?: string;
+    botIds?: string[];
     limit?: number;
     skip?: number;
     archived?: boolean;

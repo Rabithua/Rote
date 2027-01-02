@@ -117,6 +117,8 @@ export async function getUserInfoByUsername(username: string): Promise<{
   createdAt: Date;
   description: string | null;
   certified: boolean;
+  isBot: boolean;
+  accountType: 'human' | 'bot';
 }> {
   try {
     const [user] = await db
@@ -129,6 +131,7 @@ export async function getUserInfoByUsername(username: string): Promise<{
         createdAt: users.createdAt,
         description: users.description,
         certified: users.emailVerified,
+        accountType: users.accountType,
       })
       .from(users)
       .where(eq(users.username, username))
@@ -138,7 +141,10 @@ export async function getUserInfoByUsername(username: string): Promise<{
       throw new DatabaseError('User not found');
     }
 
-    return user;
+    return {
+      ...user,
+      isBot: user.accountType === 'bot',
+    };
   } catch (error) {
     if (error instanceof DatabaseError) {
       throw error;

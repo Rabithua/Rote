@@ -20,6 +20,7 @@ export async function passportCheckUser(data: { usernameOrEmail: string }) {
         cover: users.cover,
         avatar: users.avatar,
         role: users.role,
+        accountType: users.accountType,
         createdAt: users.createdAt,
         updatedAt: users.updatedAt,
       })

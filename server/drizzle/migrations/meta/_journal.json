@@ -337,6 +337,13 @@
       "when": 1798206400000,
       "tag": "0048_user_phone_verification",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798896000000,
+      "tag": "0049_managed_bots",
+      "breakpoints": true
     }
   ]
 }

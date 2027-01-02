@@ -1,3 +1,5 @@
+import { canViewerAccessBotProfile } from '../bots/policy';
+import { getPublicBotMetadataForActor } from '../bots/repository';
 import { oneUser } from '../utils/dbMethods/user';
 import { getUserInfoByUsername } from '../utils/dbMethods/userProfile';
 import {
@@ -38,8 +40,26 @@ export async function getBlockedUsers(blockerId: string) {
 
 export async function getViewerAwarePublicUserProfile(username: string, viewerId?: string) {
   const profile = await getUserInfoByUsername(username);
+  let botMetadata = null;
+  let botOfficial: boolean | undefined;
+
+  if (profile.isBot) {
+    const botInfo = await getPublicBotMetadataForActor(profile.id, viewerId);
+    if (!botInfo || !canViewerAccessBotProfile(botInfo.bot, viewerId)) {
+      throw new Error('User not found');
+    }
+    botMetadata = botInfo.metadata;
+    botOfficial = botInfo.bot.official;
+  }
+
+  const enrichedProfile = {
+    ...profile,
+    ...(botOfficial !== undefined ? { botOfficial } : {}),
+    ...(botMetadata ? { bot: botMetadata } : {}),
+  };
+
   if (!viewerId || viewerId === profile.id) {
-    return { ...profile, viewerHasBlocked: false };
+    return { ...enrichedProfile, viewerHasBlocked: false };
   }
 
   const relationship = await getUserBlockRelationship(viewerId, profile.id);
@@ -48,7 +68,7 @@ export async function getViewerAwarePublicUserProfile(username: string, viewerId
   }
 
   return {
-    ...profile,
+    ...enrichedProfile,
     viewerHasBlocked: relationship.viewerHasBlocked,
   };
 }

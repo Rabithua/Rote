@@ -283,6 +283,9 @@ export const post = <T = any>(url: string, data?: any, config?: AxiosRequestConf
 export const put = <T = any>(url: string, data?: any, config?: AxiosRequestConfig): Promise<T> =>
   api.put(url, data, config);
 
+export const patch = <T = any>(url: string, data?: any, config?: AxiosRequestConfig): Promise<T> =>
+  api.patch(url, data, config);
+
 export const del = <T = any>(url: string, config?: AxiosRequestConfig): Promise<T> =>
   api.delete(url, config);
 

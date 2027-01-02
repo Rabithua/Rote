@@ -79,13 +79,15 @@ export async function addReaction(data: {
           .select({
             id: rotes.id,
             authorid: rotes.authorid,
+            authorAccountType: users.accountType,
             title: rotes.title,
             content: rotes.content,
           })
           .from(rotes)
+          .innerJoin(users, eq(users.id, rotes.authorid))
           .where(eq(rotes.id, data.roteid))
           .limit(1);
-        if (rote && rote.authorid !== data.userid) {
+        if (rote && rote.authorAccountType !== 'bot' && rote.authorid !== data.userid) {
           let actorName = data.actorName;
           let sender: ReturnType<typeof reactionNotificationSender>;
           if (data.userid) {

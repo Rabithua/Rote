@@ -139,6 +139,9 @@ authRouter.post('/login', requireSecurityConfig, async (c: HonoContext) => {
   if (err || !user) {
     throw new Error('User not found.');
   }
+  if (user.accountType === 'bot') {
+    return c.json(createResponse(null, 'bot_login_not_allowed', 403), 403);
+  }
 
   // 检查用户是否有密码（只要有密码，无论 authProvider 是什么，都允许密码登录）
   // 这样支持账号密码用户绑定 GitHub 后仍可用密码登录
@@ -259,6 +262,10 @@ authRouter.post('/refresh', requireSecurityConfig, async (c: HonoContext) => {
 
   try {
     const payload = await verifyRefreshToken(refreshToken);
+    const targetUser = await oneUser(payload.userId);
+    if (!targetUser || targetUser.accountType === 'bot') {
+      return c.json(createResponse(null, 'bot_login_not_allowed', 403), 403);
+    }
     const newAccessToken = await generateAccessToken({
       userId: payload.userId,
       username: payload.username,

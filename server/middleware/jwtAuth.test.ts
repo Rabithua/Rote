@@ -22,6 +22,11 @@ const user: SafeUser = {
   avatar: null,
   cover: null,
   role: 'user',
+  accountType: 'human',
+  phoneMasked: null,
+  phoneHash: null,
+  phoneVerifiedAt: null,
+  phoneVerifyMethod: null,
   createdAt: new Date(0),
   updatedAt: new Date(0),
 };
@@ -73,5 +78,14 @@ describe('JWT authentication middleware', () => {
 
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ code: 500, message: 'internal_error' });
+  });
+
+  it('rejects bot shadow accounts with 403', async () => {
+    const response = await createApp({
+      findUser: async () => ({ ...user, accountType: 'bot' }),
+    }).request('/billing/me', { headers: authorization });
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ code: 403, message: 'bot_login_not_allowed' });
   });
 });

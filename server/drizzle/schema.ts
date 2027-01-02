@@ -52,11 +52,80 @@ export const users = pgTable(
     createdAt: timestamp('createdAt', { withTimezone: true, precision: 6 }).notNull().defaultNow(),
     updatedAt: timestamp('updatedAt', { withTimezone: true, precision: 6 }).notNull().defaultNow(),
     role: varchar('role', { length: 50 }).notNull().default('user'),
+    accountType: varchar('account_type', { length: 16 })
+      .$type<'human' | 'bot'>()
+      .notNull()
+      .default('human'),
   },
   (table) => ({
     emailIdx: index('users_email_idx').on(table.email),
     usernameIdx: index('users_username_idx').on(table.username),
+    accountTypeIdx: index('users_account_type_idx').on(table.accountType),
+    validAccountType: check(
+      'users_valid_account_type',
+      sql`${table.accountType} IN ('human', 'bot')`
+    ),
     // 注意：authProvider 相关索引已移除，OAuth 绑定信息存储在 user_oauth_bindings 表中
+  })
+);
+
+// Managed Bot accounts: owned by a human account while reusing a non-loginable
+// shadow actor row in `users` so notes, attachments, reactions, and OpenKeys
+// integrate natively across the Rote ecosystem.
+export const bots = pgTable(
+  'bots',
+  {
+    actorUserId: uuid('actor_user_id')
+      .primaryKey()
+      .references(() => users.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    ownerId: uuid('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    visibility: varchar('visibility', { length: 20 })
+      .$type<'public' | 'unlisted' | 'owner_only'>()
+      .notNull()
+      .default('unlisted'),
+    status: varchar('status', { length: 20 })
+      .$type<'active' | 'disabled'>()
+      .notNull()
+      .default('active'),
+    official: boolean('official').notNull().default(false),
+    semanticIndexEnabled: boolean('semantic_index_enabled').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true, precision: 6 }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, precision: 6 }).notNull().defaultNow(),
+  },
+  (table) => ({
+    ownerIdIdx: index('bots_owner_id_idx').on(table.ownerId),
+    visibilityStatusIdx: index('bots_visibility_status_idx').on(table.visibility, table.status),
+    validVisibility: check(
+      'bots_valid_visibility',
+      sql`${table.visibility} IN ('public', 'unlisted', 'owner_only')`
+    ),
+    validStatus: check('bots_valid_status', sql`${table.status} IN ('active', 'disabled')`),
+    noSelfOwnership: check('bots_no_self_ownership', sql`${table.actorUserId} <> ${table.ownerId}`),
+  })
+);
+
+// Bot-only feed subscriptions with server-authoritative cross-device read cursors.
+export const userBotSubscriptions = pgTable(
+  'user_bot_subscriptions',
+  {
+    subscriberId: uuid('subscriber_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    botUserId: uuid('bot_user_id')
+      .notNull()
+      .references(() => bots.actorUserId, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    lastReadAt: timestamp('last_read_at', { withTimezone: true, precision: 6 }),
+    createdAt: timestamp('created_at', { withTimezone: true, precision: 6 }).notNull().defaultNow(),
+  },
+  (table) => ({
+    pk: primaryKey({
+      columns: [table.subscriberId, table.botUserId],
+      name: 'user_bot_subscriptions_pk',
+    }),
+    subscriberIdx: index('user_bot_subscriptions_subscriber_idx').on(table.subscriberId),
+    botIdx: index('user_bot_subscriptions_bot_idx').on(table.botUserId),
   })
 );
 
@@ -1088,6 +1157,38 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   }),
   documentEmbeddings: many(documentEmbeddings),
   embeddingJobs: many(embeddingJobs),
+  botProfile: one(bots, {
+    fields: [users.id],
+    references: [bots.actorUserId],
+    relationName: 'botActor',
+  }),
+  ownedBots: many(bots, { relationName: 'botOwner' }),
+  botSubscriptions: many(userBotSubscriptions),
+}));
+
+export const botsRelations = relations(bots, ({ one, many }) => ({
+  actor: one(users, {
+    fields: [bots.actorUserId],
+    references: [users.id],
+    relationName: 'botActor',
+  }),
+  owner: one(users, {
+    fields: [bots.ownerId],
+    references: [users.id],
+    relationName: 'botOwner',
+  }),
+  subscriptions: many(userBotSubscriptions),
+}));
+
+export const userBotSubscriptionsRelations = relations(userBotSubscriptions, ({ one }) => ({
+  subscriber: one(users, {
+    fields: [userBotSubscriptions.subscriberId],
+    references: [users.id],
+  }),
+  bot: one(bots, {
+    fields: [userBotSubscriptions.botUserId],
+    references: [bots.actorUserId],
+  }),
 }));
 
 export const userBlocksRelations = relations(userBlocks, ({ one }) => ({
@@ -1247,6 +1348,13 @@ export const aiTokenUsageLogsRelations = relations(aiTokenUsageLogs, ({ one }) =
 // 导出类型
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
+export type AccountType = User['accountType'];
+export type Bot = typeof bots.$inferSelect;
+export type NewBot = typeof bots.$inferInsert;
+export type BotVisibility = Bot['visibility'];
+export type BotStatus = Bot['status'];
+export type UserBotSubscription = typeof userBotSubscriptions.$inferSelect;
+export type NewUserBotSubscription = typeof userBotSubscriptions.$inferInsert;
 export type UserBlock = typeof userBlocks.$inferSelect;
 export type NewUserBlock = typeof userBlocks.$inferInsert;
 export type UserSetting = typeof userSettings.$inferSelect;

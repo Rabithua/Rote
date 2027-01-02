@@ -138,18 +138,27 @@ export async function semanticSearch(params: {
         AND r."state" = 'public'
         AND r."archived" = false
         ${viewerVisibilitySql ? sql`AND ${viewerVisibilitySql}` : sql``}
-        AND NOT EXISTS (
-          SELECT 1 FROM "user_settings" us
-          WHERE us."userid" = r."authorid" AND us."allowExplore" = false
+        AND (
+          (
+            EXISTS (
+              SELECT 1 FROM "users" u
+              WHERE u."id" = r."authorid"
+                AND u."account_type" = 'human'
+                ${requireVerifiedEmailForExplore ? sql`AND u."emailVerified" = true` : sql``}
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM "user_settings" us
+              WHERE us."userid" = r."authorid" AND us."allowExplore" = false
+            )
+          )
+          OR EXISTS (
+            SELECT 1 FROM "bots" b
+            WHERE b."actor_user_id" = r."authorid"
+              AND b."status" = 'active'
+              AND b."visibility" = 'public'
+              AND b."semantic_index_enabled" = true
+          )
         )
-        ${
-          requireVerifiedEmailForExplore
-            ? sql`AND EXISTS (
-                SELECT 1 FROM "users" u
-                WHERE u."id" = r."authorid" AND u."emailVerified" = true
-              )`
-            : sql``
-        }
       `
       : sql`
         AND de."ownerId" = ${params.ownerId}

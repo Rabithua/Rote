@@ -1,3 +1,4 @@
+import { BotIcon } from '@/components/icons/BotIcon';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -25,6 +26,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { adminUpdateBotGovernance } from '@/features/bots/api';
 import { useProfile } from '@/state/profile';
 import { del, get, put } from '@/utils/api';
 import {
@@ -54,7 +56,13 @@ interface User {
   nickname: string | null;
   avatar: string | null;
   role: string;
+  isBot?: boolean;
   certified: boolean;
+  botVisibility?: 'public' | 'unlisted' | 'owner_only' | null;
+  botStatus?: 'active' | 'disabled' | null;
+  botOfficial?: boolean | null;
+  botSemanticIndexEnabled?: boolean | null;
+  botOwnerUsername?: string | null;
   roteCount: number;
   attachmentCount: number;
   createdAt: string;
@@ -150,6 +158,23 @@ export default function UsersTab({ onSavingChange }: UsersTabProps) {
         error?.response?.data?.error ||
         'Unknown error';
       toast.error(t('uncertifyUserFailed', { error: errorMessage }));
+    } finally {
+      setCertificationUserId(null);
+    }
+  };
+
+  const handleUpdateBotGovernance = async (
+    userId: string,
+    payload: { official?: boolean; status?: 'active' | 'disabled'; semanticIndexEnabled?: boolean }
+  ) => {
+    setCertificationUserId(userId);
+    try {
+      await adminUpdateBotGovernance(userId, payload);
+      toast.success(t('botGovernanceUpdated'));
+      mutate();
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.message || error?.message || 'Unknown error';
+      toast.error(t('botGovernanceFailed', { error: errorMessage }));
     } finally {
       setCertificationUserId(null);
     }
@@ -282,12 +307,27 @@ export default function UsersTab({ onSavingChange }: UsersTabProps) {
                           window.open(`/${user.username}`, '_blank');
                         }}
                       >
-                        {user.username}
+                        <span className="inline-flex items-center gap-1.5">
+                          <span>{user.username}</span>
+                          {user.isBot && (
+                            <BotIcon official={Boolean(user.botOfficial)} showTooltip={false} />
+                          )}
+                        </span>
                       </TableCell>
-                      <TableCell>{user.email}</TableCell>
+                      <TableCell>
+                        {user.isBot && user.botOwnerUsername
+                          ? `@${user.botOwnerUsername}`
+                          : user.email}
+                      </TableCell>
                       <TableCell>{user.nickname || '-'}</TableCell>
                       <TableCell>
-                        <Badge variant="outline">{user.role}</Badge>
+                        {user.isBot ? (
+                          <Badge variant="secondary">
+                            {user.botStatus === 'disabled' ? t('table.botDisabled') : 'bot'}
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline">{user.role}</Badge>
+                        )}
                       </TableCell>
                       <TableCell>
                         {user.certified ? (
@@ -327,7 +367,49 @@ export default function UsersTab({ onSavingChange }: UsersTabProps) {
                               <KeyRound className="mr-2 size-4" />
                               {t('table.permissions')}
                             </DropdownMenuItem>
-                            {!user.certified ? (
+                            {user.isBot ? (
+                              <>
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    void handleUpdateBotGovernance(user.id, {
+                                      official: !user.botOfficial,
+                                    })
+                                  }
+                                  disabled={certificationUserId === user.id}
+                                >
+                                  <CheckCircle2 className="mr-2 size-4" />
+                                  {user.botOfficial
+                                    ? t('table.removeBotOfficial')
+                                    : t('table.markBotOfficial')}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    void handleUpdateBotGovernance(user.id, {
+                                      status: user.botStatus === 'disabled' ? 'active' : 'disabled',
+                                    })
+                                  }
+                                  disabled={certificationUserId === user.id}
+                                >
+                                  <Ban className="mr-2 size-4" />
+                                  {user.botStatus === 'disabled'
+                                    ? t('table.enableBot')
+                                    : t('table.disableBot')}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    void handleUpdateBotGovernance(user.id, {
+                                      semanticIndexEnabled: !user.botSemanticIndexEnabled,
+                                    })
+                                  }
+                                  disabled={certificationUserId === user.id}
+                                >
+                                  <KeyRound className="mr-2 size-4" />
+                                  {user.botSemanticIndexEnabled
+                                    ? t('table.disableBotSemantic')
+                                    : t('table.enableBotSemantic')}
+                                </DropdownMenuItem>
+                              </>
+                            ) : !user.certified ? (
                               <DropdownMenuItem
                                 onClick={() => handleCertifyUser(user.id)}
                                 disabled={certificationUserId === user.id}

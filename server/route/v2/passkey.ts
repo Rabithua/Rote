@@ -183,6 +183,9 @@ passkeyRouter.post('/authenticate/verify', async (c: HonoContext) => {
   if (!user) {
     return c.json(createResponse(null, 'User not found', 404), 404);
   }
+  if (user.accountType === 'bot') {
+    return c.json(createResponse(null, 'bot_login_not_allowed', 403), 403);
+  }
 
   // Generate JWT tokens (same as password login)
   const accessToken = await generateAccessToken({

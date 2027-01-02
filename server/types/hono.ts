@@ -18,6 +18,7 @@ export type SafeUser = {
   avatar: string | null;
   cover: string | null;
   role: string;
+  accountType: 'human' | 'bot';
   createdAt: Date;
   updatedAt: Date;
 };

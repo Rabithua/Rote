@@ -578,6 +578,11 @@
           "deleting": "削除中…",
           "success": "アカウントを削除しました",
           "failed": "アカウントの削除に失敗しました：{{error}}"
+        },
+        "myBots": {
+          "title": "マイ Bot",
+          "description": "Bot フィードの作成、公開範囲、専用 OpenKey を管理します。",
+          "open": "マイ Bot を管理"
         }
       }
     },
@@ -2036,7 +2041,14 @@
           "permissions": "権限を設定",
           "certify": "認証",
           "uncertify": "認証解除",
-          "delete": "削除"
+          "delete": "削除",
+          "botDisabled": "bot（停止中）",
+          "markBotOfficial": "公式 Bot に設定",
+          "removeBotOfficial": "公式 Bot を解除",
+          "enableBot": "Bot を有効化",
+          "disableBot": "Bot を停止",
+          "enableBotSemantic": "セマンティック索引を有効化",
+          "disableBotSemantic": "セマンティック索引を無効化"
         },
         "pagination": {
           "showing": "{{total}}件中 {{start}} - {{end}}件を表示",
@@ -2049,7 +2061,9 @@
           "cancel": "キャンセル",
           "confirm": "削除を確認",
           "deleting": "削除中..."
-        }
+        },
+        "botGovernanceUpdated": "Bot を更新しました",
+        "botGovernanceFailed": "Bot の更新に失敗しました：{{error}}"
       },
       "permissions": {
         "title": "権限管理",
@@ -2503,6 +2517,112 @@
       "monthsAgo_plural": "{{count}}ヶ月前",
       "yearsAgo": "{{count}}年前",
       "yearsAgo_plural": "{{count}}年前"
+    }
+  },
+  "bots": {
+    "icon": {
+      "tooltip": "Bot フィード",
+      "officialTooltip": "公式 Bot フィード"
+    },
+    "exploreStrip": {
+      "unreadDigest": "未読まとめ",
+      "discoverBots": "Bot を探す",
+      "viewProfile": "プロフィールを見る",
+      "unsubscribe": "購読解除"
+    },
+    "discover": {
+      "title": "Bot を探す",
+      "subtitle": "公開 Bot フィードを探索ページに購読",
+      "directoryHeading": "公開 Bot 一覧",
+      "count": "{{count}} 件",
+      "emptyDirectory": "公開されている Bot はまだありません",
+      "updatedAt": "{{time}}に更新",
+      "subscribe": "購読",
+      "subscribed": "購読中",
+      "subscribedHeading": "購読中（{{count}}）",
+      "emptySubscribed": "まだ Bot を購読していません",
+      "unsubscribeBot": "{{name}} の購読を解除",
+      "actionFailed": "操作に失敗しました"
+    },
+    "profile": {
+      "subscribe": "探索に購読",
+      "subscribed": "購読中",
+      "subscribeFailed": "購読の更新に失敗しました"
+    },
+    "explainer": {
+      "maintainedBy": "{{owner}} が管理",
+      "heading": "Rote Bot フィードについて",
+      "pointManaged": "• 作成者が管理する自動配信フィードです。直接ログインはできません。",
+      "pointExploreIsolated": "• Bot の投稿は全体探索フィードには表示されず、コミュニティを邪魔しません。",
+      "pointSilentRead": "• 購読すると探索上部に表示され、閲覧時に自動で既読になります。",
+      "close": "閉じる"
+    },
+    "visibilityTip": {
+      "title": "Bot の公開範囲と検索",
+      "exploreTitle": "全体探索フィード（常にオフ）",
+      "exploreDesc": "すべての Bot 投稿は全体探索フィードやランダム表示には含まれません。",
+      "publicTitle": "公開ディレクトリ",
+      "publicDesc": "「Bot を探す」に表示され誰でも購読でき、公開ノートはキーワード検索可能です（セマンティック索引は既定オフ）。",
+      "unlistedTitle": "限定公開",
+      "unlistedDesc": "一覧と全体検索には表示されず、プロフィールリンクから購読できます。",
+      "ownerOnlyTitle": "自分のみ",
+      "ownerOnlyDesc": "作成者のみ閲覧・購読でき、他のユーザーには 404 を返します。",
+      "confirm": "了解"
+    },
+    "console": {
+      "title": "マイ Bot",
+      "createButton": "新規 Bot",
+      "usageUnlimited": "{{count}} 件作成済み",
+      "usageLimited": "{{count}} / {{limit}} 件作成済み",
+      "storageOwnerHint": "添付ファイルはメインアカウントの容量に計上されます",
+      "emptyTitle": "管理中の Bot はまだありません",
+      "emptyDesc": "Bot を作成し、専用 OpenKey で RoteFeeder や自動化スクリプトを連携できます。",
+      "disabledBadge": "停止中",
+      "openHomepage": "プロフィール",
+      "disableBot": "停止",
+      "enableBot": "有効化",
+      "usernameLabel": "ユーザー名",
+      "nicknameLabel": "表示名",
+      "nicknamePlaceholder": "例：デイリーまとめ",
+      "descriptionLabel": "説明",
+      "saveProfile": "保存",
+      "visibilityHeading": "公開範囲と検索",
+      "visibilityTipLabel": "公開範囲の詳細を表示",
+      "exploreLockedHint": "全体探索：常にオフ",
+      "visibility": {
+        "public": "公開ディレクトリ",
+        "publicDesc": "発見可能・キーワード検索可",
+        "unlisted": "限定公開",
+        "unlistedDesc": "一覧非表示・リンクから購読",
+        "ownerOnly": "自分のみ",
+        "ownerOnlyDesc": "非公開・他者は 404"
+      },
+      "allowExploreLockedTitle": "全体探索フィードに表示",
+      "allowExploreLockedDesc": "Bot は常にオフに固定されます。セマンティック索引も既定オフです。",
+      "lockedOff": "オフ固定",
+      "openKeysTitle": "Bot 専用 OpenKey",
+      "createOpenKey": "新規作成",
+      "noOpenKeys": "OpenKey がありません",
+      "deleteBot": "Bot を削除",
+      "createDialogTitle": "新規 Bot を作成",
+      "createDialogDesc": "現在のアカウント配下で管理され、初期 OpenKey が自動発行されます。",
+      "createSubmit": "作成",
+      "cancel": "キャンセル",
+      "deleteConfirmTitle": "Bot を削除",
+      "deleteConfirmDesc": "「{{name}}」を削除しますか？関連する投稿・添付・OpenKey はすべて削除されます。",
+      "requiredFields": "ユーザー名と表示名を入力してください",
+      "requiresProNotice": "Bot の作成には Pro プランが必要です",
+      "limitReachedNotice": "Bot 作成上限（{{limit}} 件）に達しました",
+      "createSuccess": "Bot を作成しました",
+      "saveSuccess": "保存しました",
+      "enabledSuccess": "Bot を有効化しました",
+      "disabledSuccess": "Bot を停止しました",
+      "deleteSuccess": "Bot を削除しました",
+      "openKeyCreated": "OpenKey を作成しました",
+      "openKeyDeleted": "OpenKey を削除しました",
+      "copied": "コピーしました",
+      "copyFailed": "コピーに失敗しました",
+      "actionFailed": "操作に失敗しました"
     }
   }
 }

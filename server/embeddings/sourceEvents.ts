@@ -1,11 +1,14 @@
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { hasCapability } from '../authz/capabilityService';
+import { isBotSemanticIndexEligible } from '../bots/policy';
 import {
   articles,
+  bots,
   rotes,
   documentEmbeddings,
   embeddingJobs,
   embeddingSourceEvents,
+  users,
 } from '../drizzle/schema';
 import db from '../utils/drizzle';
 import { lockIndexState, readAiSnapshot } from './configStore';
@@ -35,7 +38,36 @@ export async function consumeSourceEvents(pageSize = 100) {
         .select({ ownerId: owner })
         .from(table)
         .where(eq(table.id, event.sourceId));
-      if (!source || !(await hasCapability(source.ownerId, 'ai.chat'))) {
+
+      let indexAllowed = false;
+      if (source) {
+        const [authorRow] = await tx
+          .select({ accountType: users.accountType })
+          .from(users)
+          .where(eq(users.id, source.ownerId))
+          .limit(1);
+        if (authorRow?.accountType === 'bot') {
+          const [botRow] = await tx
+            .select({
+              ownerId: bots.ownerId,
+              visibility: bots.visibility,
+              status: bots.status,
+              semanticIndexEnabled: bots.semanticIndexEnabled,
+            })
+            .from(bots)
+            .where(eq(bots.actorUserId, source.ownerId))
+            .limit(1);
+          indexAllowed = Boolean(
+            botRow &&
+            isBotSemanticIndexEligible(botRow) &&
+            (await hasCapability(botRow.ownerId, 'ai.chat'))
+          );
+        } else {
+          indexAllowed = await hasCapability(source.ownerId, 'ai.chat');
+        }
+      }
+
+      if (!source || !indexAllowed) {
         await tx
           .delete(documentEmbeddings)
           .where(

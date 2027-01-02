@@ -54,6 +54,7 @@ export async function getSafeUser(id: string) {
         avatar: users.avatar,
         cover: users.cover,
         role: users.role,
+        accountType: users.accountType,
         createdAt: users.createdAt,
         updatedAt: users.updatedAt,
       })

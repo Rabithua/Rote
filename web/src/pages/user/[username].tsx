@@ -1,6 +1,10 @@
 import defaultCover from '@/assets/img/defaultCover.png';
+import { BotIcon } from '@/components/icons/BotIcon';
 import { RemoteImage } from '@/components/images/RemoteImage';
 import { VerifiedIcon } from '@/components/icons/Verified';
+import { Button } from '@/components/ui/button';
+import BotExplainerDialog from '@/features/bots/BotExplainerDialog';
+import { subscribeToBot, unsubscribeFromBot } from '@/features/bots/api';
 import UserSidebarLinks from '@/components/common/UserSidebarLinks';
 import NavBar from '@/components/layout/navBar';
 import LoadingPlaceholder from '@/components/others/LoadingPlaceholder';
@@ -22,15 +26,20 @@ import { Helmet } from '@dr.pogodin/react-helmet';
 import Linkify from 'linkify-react';
 import { Globe2, RefreshCw, Stars } from 'lucide-react';
 import moment from 'moment';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAtomValue } from 'jotai';
+import { toast } from 'sonner';
 
 function UserPage() {
   const { t } = useTranslation('translation', { keyPrefix: 'pages.user' });
+  const { t: tBot } = useTranslation('translation', { keyPrefix: 'bots.profile' });
   const navigate = useNavigate();
   const { username }: any = useParams();
   const currentProfile = useAtomValue(profileAtom);
+  const [botExplainerOpen, setBotExplainerOpen] = useState(false);
+  const [subscribing, setSubscribing] = useState(false);
   const {
     data: userInfo,
     isLoading,
@@ -85,11 +94,44 @@ function UserPage() {
     mutate();
   };
 
+  const handleToggleBotSubscribe = async () => {
+    if (!userInfo?.id || !userInfo.isBot || subscribing) return;
+    const currentlySubscribed = userInfo.bot?.viewerHasSubscribed === true;
+    setSubscribing(true);
+    try {
+      if (currentlySubscribed) {
+        await unsubscribeFromBot(userInfo.id);
+      } else {
+        await subscribeToBot(userInfo.id);
+      }
+      await mutateUser(
+        {
+          ...userInfo,
+          bot: userInfo.bot
+            ? { ...userInfo.bot, viewerHasSubscribed: !currentlySubscribed }
+            : userInfo.bot,
+        },
+        { revalidate: true }
+      );
+    } catch {
+      toast.error(tBot('subscribeFailed'));
+    } finally {
+      setSubscribing(false);
+    }
+  };
+
   const handleBlockChanged = async (blocked: boolean) => {
     if (!userInfo) return;
 
     if (blocked) {
-      await mutateUser({ ...userInfo, viewerHasBlocked: true }, { revalidate: false });
+      await mutateUser(
+        {
+          ...userInfo,
+          viewerHasBlocked: true,
+          bot: userInfo.bot ? { ...userInfo.bot, viewerHasSubscribed: false } : userInfo.bot,
+        },
+        { revalidate: false }
+      );
       await mutate(
         removeUserContentFromPages(data, {
           id: userInfo.id,
@@ -154,7 +196,14 @@ function UserPage() {
               />
               <span className="inline-flex items-center gap-1">
                 {userInfo?.nickname || userInfo?.username}
-                {userInfo?.certified && <VerifiedIcon className="text-theme size-4 shrink-0" />}
+                {userInfo?.isBot ? (
+                  <BotIcon
+                    official={userInfo.botOfficial}
+                    onClick={() => setBotExplainerOpen(true)}
+                  />
+                ) : (
+                  userInfo?.certified && <VerifiedIcon className="text-theme size-4 shrink-0" />
+                )}
               </span>
             </>
           }
@@ -182,6 +231,19 @@ function UserPage() {
             />
             {currentProfile?.id && userInfo?.id && currentProfile.id !== userInfo.id && (
               <div className="ml-auto flex items-center gap-2">
+                {userInfo.isBot &&
+                  userInfo.bot?.status === 'active' &&
+                  !userInfo.viewerHasBlocked && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={userInfo.bot?.viewerHasSubscribed ? 'secondary' : 'default'}
+                      disabled={subscribing}
+                      onClick={() => void handleToggleBotSubscribe()}
+                    >
+                      {userInfo.bot?.viewerHasSubscribed ? tBot('subscribed') : tBot('subscribe')}
+                    </Button>
+                  )}
                 <UserBlockMenu
                   blocked={userInfo.viewerHasBlocked === true}
                   targetDisplayName={userInfo.nickname || userInfo.username}
@@ -192,9 +254,17 @@ function UserPage() {
             )}
           </div>
           <div className="mx-4 flex flex-col gap-1">
-            <div className="inline-flex items-center gap-1 text-2xl font-semibold">
+            <div className="inline-flex items-center gap-1.5 text-2xl font-semibold">
               {userInfo?.nickname}
-              {userInfo?.certified && <VerifiedIcon className="text-theme size-5 shrink-0" />}
+              {userInfo?.isBot ? (
+                <BotIcon
+                  official={userInfo.botOfficial}
+                  className="size-5"
+                  onClick={() => setBotExplainerOpen(true)}
+                />
+              ) : (
+                userInfo?.certified && <VerifiedIcon className="text-theme size-5 shrink-0" />
+              )}
             </div>
             <div className="text-info text-base">@{userInfo?.username}</div>
             <div className="text-base">
@@ -220,6 +290,20 @@ function UserPage() {
             <RoteList data={data} loadMore={loadMore} mutate={mutate} />
           )
         ) : null}
+
+        {userInfo?.isBot && (
+          <BotExplainerDialog
+            open={botExplainerOpen}
+            onOpenChange={setBotExplainerOpen}
+            bot={{
+              nickname: userInfo.nickname,
+              username: userInfo.username,
+              avatar: userInfo.avatar,
+              official: userInfo.botOfficial,
+              ownerUsername: userInfo.bot?.owner?.username,
+            }}
+          />
+        )}
       </ContainerWithSideBar>
     </>
   );

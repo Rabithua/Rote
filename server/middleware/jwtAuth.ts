@@ -30,6 +30,9 @@ export function createJWTAuthenticationMiddleware(
     if (!user) {
       return c.json({ code: 401, message: 'User not found' }, 401);
     }
+    if ((user as { accountType?: string }).accountType === 'bot') {
+      return c.json({ code: 403, message: 'bot_login_not_allowed' }, 403);
+    }
 
     c.set('user', user);
     await next();
@@ -62,7 +65,13 @@ export function createOptionalJWTAuthenticationMiddleware(
       return;
     }
 
-    c.set('user', (await dependencies.getSafeUser(payload.userId)) ?? undefined);
+    const resolvedUser = await dependencies.getSafeUser(payload.userId);
+    c.set(
+      'user',
+      resolvedUser && (resolvedUser as { accountType?: string }).accountType !== 'bot'
+        ? resolvedUser
+        : undefined
+    );
     await next();
   };
 }

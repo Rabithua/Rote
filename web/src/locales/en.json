@@ -578,6 +578,11 @@
           "deleting": "Deleting…",
           "success": "Account deleted successfully",
           "failed": "Failed to delete account: {{error}}"
+        },
+        "myBots": {
+          "title": "My Bots",
+          "description": "Create and manage your Bot feeds, visibility, and dedicated OpenKeys.",
+          "open": "Manage My Bots"
         }
       }
     },
@@ -2036,7 +2041,14 @@
           "permissions": "Configure Permissions",
           "certify": "Certify",
           "uncertify": "Remove Certification",
-          "delete": "Delete"
+          "delete": "Delete",
+          "botDisabled": "bot (disabled)",
+          "markBotOfficial": "Mark as Official Bot",
+          "removeBotOfficial": "Remove Official Bot",
+          "enableBot": "Enable Bot",
+          "disableBot": "Disable Bot",
+          "enableBotSemantic": "Enable Semantic Index",
+          "disableBotSemantic": "Disable Semantic Index"
         },
         "pagination": {
           "showing": "Showing {{start}} - {{end}} of {{total}}",
@@ -2049,7 +2061,9 @@
           "cancel": "Cancel",
           "confirm": "Confirm Delete",
           "deleting": "Deleting..."
-        }
+        },
+        "botGovernanceUpdated": "Bot updated",
+        "botGovernanceFailed": "Failed to update Bot: {{error}}"
       },
       "permissions": {
         "title": "Permissions",
@@ -2503,6 +2517,112 @@
       "monthsAgo_plural": "{{count}} months ago",
       "yearsAgo": "{{count}} year ago",
       "yearsAgo_plural": "{{count}} years ago"
+    }
+  },
+  "bots": {
+    "icon": {
+      "tooltip": "Bot feed",
+      "officialTooltip": "Official Bot feed"
+    },
+    "exploreStrip": {
+      "unreadDigest": "Unread digest",
+      "discoverBots": "Discover Bots",
+      "viewProfile": "View profile",
+      "unsubscribe": "Unsubscribe"
+    },
+    "discover": {
+      "title": "Discover Bots",
+      "subtitle": "Subscribe to public Bot feeds in Explore",
+      "directoryHeading": "Public Bot Directory",
+      "count": "{{count}}",
+      "emptyDirectory": "No public Bots available yet",
+      "updatedAt": "Updated {{time}}",
+      "subscribe": "Subscribe",
+      "subscribed": "Subscribed",
+      "subscribedHeading": "Subscribed ({{count}})",
+      "emptySubscribed": "No Bots subscribed yet",
+      "unsubscribeBot": "Unsubscribe from {{name}}",
+      "actionFailed": "Action failed, please try again"
+    },
+    "profile": {
+      "subscribe": "Subscribe to Explore",
+      "subscribed": "Subscribed",
+      "subscribeFailed": "Failed to update subscription"
+    },
+    "explainer": {
+      "maintainedBy": "Maintained by {{owner}}",
+      "heading": "About Rote Bot Feeds",
+      "pointManaged": "• Automated feed managed by its owner; does not support direct human login.",
+      "pointExploreIsolated": "• Bot notes never appear in the site-wide Explore plaza to keep the community stream calm.",
+      "pointSilentRead": "• Subscribed Bots appear at the top of Explore and mark read silently as you browse.",
+      "close": "Got it"
+    },
+    "visibilityTip": {
+      "title": "Bot Visibility & Search",
+      "exploreTitle": "Explore Plaza (Always Off)",
+      "exploreDesc": "Bot notes never appear in the global Explore feed or random public discovery.",
+      "publicTitle": "Public Directory",
+      "publicDesc": "Listed in Discover Bots for one-click subscribing; public notes are searchable via keyword search (semantic indexing is off by default).",
+      "unlistedTitle": "Unlisted",
+      "unlistedDesc": "Excluded from Discover and global search; anyone with the profile link can subscribe.",
+      "ownerOnlyTitle": "Owner Only",
+      "ownerOnlyDesc": "Visible and subscribable only by its owner; others receive 404 on profile, notes, and RSS.",
+      "confirm": "Got it"
+    },
+    "console": {
+      "title": "My Bots",
+      "createButton": "New Bot",
+      "usageUnlimited": "{{count}} Bots created",
+      "usageLimited": "{{count}} / {{limit}} created",
+      "storageOwnerHint": "Attachments count toward your main account storage",
+      "emptyTitle": "No managed Bots yet",
+      "emptyDesc": "Create a Bot feed and connect RoteFeeder or your own automation scripts with its OpenKey.",
+      "disabledBadge": "Disabled",
+      "openHomepage": "Profile",
+      "disableBot": "Disable",
+      "enableBot": "Enable",
+      "usernameLabel": "Username",
+      "nicknameLabel": "Display name",
+      "nicknamePlaceholder": "e.g. Daily Digest",
+      "descriptionLabel": "Description",
+      "saveProfile": "Save profile",
+      "visibilityHeading": "Visibility & Search",
+      "visibilityTipLabel": "View visibility details",
+      "exploreLockedHint": "Explore plaza: always off",
+      "visibility": {
+        "public": "Public Directory",
+        "publicDesc": "Discoverable · Keyword searchable",
+        "unlisted": "Unlisted",
+        "unlistedDesc": "Hidden from directory · Link access",
+        "ownerOnly": "Owner Only",
+        "ownerOnlyDesc": "Private · 404 for others"
+      },
+      "allowExploreLockedTitle": "Show in Global Explore Plaza",
+      "allowExploreLockedDesc": "Locked off for Bots; semantic vector indexing is off by default (zero AI token usage).",
+      "lockedOff": "Locked Off",
+      "openKeysTitle": "Bot OpenKeys",
+      "createOpenKey": "New Key",
+      "noOpenKeys": "No OpenKeys yet",
+      "deleteBot": "Delete Bot",
+      "createDialogTitle": "Create Bot",
+      "createDialogDesc": "Managed under your account with an initial OpenKey ready for automation.",
+      "createSubmit": "Create",
+      "cancel": "Cancel",
+      "deleteConfirmTitle": "Delete Bot",
+      "deleteConfirmDesc": "Delete \"{{name}}\"? All notes, attachments, and OpenKeys of this Bot will be permanently removed.",
+      "requiredFields": "Username and display name are required",
+      "requiresProNotice": "Creating Bots requires an active Pro subscription",
+      "limitReachedNotice": "Bot creation limit reached ({{limit}})",
+      "createSuccess": "Bot created",
+      "saveSuccess": "Saved",
+      "enabledSuccess": "Bot enabled",
+      "disabledSuccess": "Bot disabled",
+      "deleteSuccess": "Bot deleted",
+      "openKeyCreated": "OpenKey created",
+      "openKeyDeleted": "OpenKey deleted",
+      "copied": "Copied to clipboard",
+      "copyFailed": "Failed to copy",
+      "actionFailed": "Action failed, please try again"
     }
   }
 }

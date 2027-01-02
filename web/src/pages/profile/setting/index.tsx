@@ -1,4 +1,5 @@
 import { AppleIcon } from '@/components/icons/Apple';
+import { BotIcon } from '@/components/icons/BotIcon';
 import NavBar from '@/components/layout/navBar';
 import ResourceStatusSection from '@/features/resources/ResourceStatusSection';
 import {
@@ -278,6 +279,19 @@ export default function SettingsPage() {
       ) : null}
 
       <ProfilePreferencesSection />
+
+      <div className="space-y-4 p-4">
+        <div>
+          <div className="text-base font-semibold">{t('settings.myBots.title')}</div>
+          <p className="text-muted-foreground text-sm">{t('settings.myBots.description')}</p>
+        </div>
+        <Button variant="outline" className="w-full" asChild>
+          <Link to="/profile/bots">
+            <BotIcon className="text-foreground size-4" showTooltip={false} />
+            {t('settings.myBots.open')}
+          </Link>
+        </Button>
+      </div>
 
       <div className="space-y-4 p-4">
         <div>

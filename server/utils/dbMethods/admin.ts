@@ -1,8 +1,10 @@
 import crypto from 'crypto';
 import { and, asc, count, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import {
   articles,
   attachments,
+  bots,
   pushEvents,
   resourceStorageAccounts,
   rotes,
@@ -120,6 +122,7 @@ export async function listUsers(params: {
     orderByClause = sortOrder === 'asc' ? asc(users.createdAt) : desc(users.createdAt);
   }
 
+  const botOwner = alias(users, 'admin_bot_owner');
   const [usersList, totalResult] = await Promise.all([
     db
       .select({
@@ -129,7 +132,13 @@ export async function listUsers(params: {
         nickname: users.nickname,
         avatar: users.avatar,
         role: users.role,
+        accountType: users.accountType,
         certified: users.emailVerified,
+        botVisibility: bots.visibility,
+        botStatus: bots.status,
+        botOfficial: bots.official,
+        botSemanticIndexEnabled: bots.semanticIndexEnabled,
+        botOwnerUsername: botOwner.username,
         roteCount:
           sql<number>`(SELECT COUNT(*)::int FROM rotes WHERE rotes.authorid = users.id)`.as(
             'roteCount'
@@ -142,6 +151,8 @@ export async function listUsers(params: {
         updatedAt: users.updatedAt,
       })
       .from(users)
+      .leftJoin(bots, eq(bots.actorUserId, users.id))
+      .leftJoin(botOwner, eq(botOwner.id, bots.ownerId))
       .where(whereClause)
       .offset(skip)
       .limit(limitNum)

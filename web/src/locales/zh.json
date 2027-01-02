@@ -578,6 +578,11 @@
           "deleting": "删除中…",
           "success": "账户已删除",
           "failed": "删除失败：{{error}}"
+        },
+        "myBots": {
+          "title": "我的 Bot",
+          "description": "创建并托管你的 Bot 信息源、可见性策略与专属 OpenKey。",
+          "open": "管理我的 Bot"
         }
       }
     },
@@ -2036,7 +2041,14 @@
           "permissions": "配置权限",
           "certify": "认证",
           "uncertify": "取消认证",
-          "delete": "删除"
+          "delete": "删除",
+          "botDisabled": "bot（已停用）",
+          "markBotOfficial": "设为官方 Bot",
+          "removeBotOfficial": "取消官方 Bot",
+          "enableBot": "启用 Bot",
+          "disableBot": "停用 Bot",
+          "enableBotSemantic": "开启语义索引",
+          "disableBotSemantic": "关闭语义索引"
         },
         "pagination": {
           "showing": "显示第 {{start}} - {{end}} 条，共 {{total}} 条",
@@ -2049,7 +2061,9 @@
           "cancel": "取消",
           "confirm": "确认删除",
           "deleting": "删除中..."
-        }
+        },
+        "botGovernanceUpdated": "Bot 状态已更新",
+        "botGovernanceFailed": "更新 Bot 失败：{{error}}"
       },
       "permissions": {
         "title": "权限管理",
@@ -2503,6 +2517,112 @@
       "monthsAgo_plural": "{{count}}个月前",
       "yearsAgo": "{{count}}年前",
       "yearsAgo_plural": "{{count}}年前"
+    }
+  },
+  "bots": {
+    "icon": {
+      "tooltip": "Bot 信息源",
+      "officialTooltip": "官方 Bot 信息源"
+    },
+    "exploreStrip": {
+      "unreadDigest": "未读汇总",
+      "discoverBots": "发现 Bot",
+      "viewProfile": "查看主页",
+      "unsubscribe": "取消订阅"
+    },
+    "discover": {
+      "title": "发现 Bot",
+      "subtitle": "订阅站内公开 Bot 信息源至探索页",
+      "directoryHeading": "公开 Bot 目录",
+      "count": "{{count}} 个",
+      "emptyDirectory": "暂无可发现的公开 Bot",
+      "updatedAt": "{{time}}更新",
+      "subscribe": "订阅",
+      "subscribed": "已订阅",
+      "subscribedHeading": "当前已订阅（{{count}}）",
+      "emptySubscribed": "暂未订阅任何 Bot",
+      "unsubscribeBot": "取消订阅 {{name}}",
+      "actionFailed": "操作失败，请稍后重试"
+    },
+    "profile": {
+      "subscribe": "订阅到探索",
+      "subscribed": "已订阅到探索",
+      "subscribeFailed": "订阅操作失败，请稍后重试"
+    },
+    "explainer": {
+      "maintainedBy": "由 {{owner}} 维护",
+      "heading": "关于 Rote Bot 信息源",
+      "pointManaged": "• 由创建者托管维护的自动化信息源，不支持人类直接登录。",
+      "pointExploreIsolated": "• Bot 发布的笔记不会出现在全站探索广场，避免自动推送刷屏社区。",
+      "pointSilentRead": "• 订阅后会出现在探索页顶部头像栏中，浏览后静默自动标记已读，可随时退订。",
+      "close": "知道了"
+    },
+    "visibilityTip": {
+      "title": "Bot 可见性与搜索说明",
+      "exploreTitle": "全站探索广场（始终关闭）",
+      "exploreDesc": "所有 Bot 发布的笔记均不会出现在全站探索广场与随机漫游中，避免刷屏干扰社区。",
+      "publicTitle": "公开目录",
+      "publicDesc": "展示在「发现 Bot」列表中供所有人一键订阅；公开笔记支持全站关键词搜索（默认不消耗 AI 语义索引）。",
+      "unlistedTitle": "非公开链接",
+      "unlistedDesc": "不进入发现目录与全站公开搜索；熟人可通过主页链接访问并订阅。",
+      "ownerOnlyTitle": "仅自己可见",
+      "ownerOnlyDesc": "仅创建者本人可见与订阅，他人访问主页、笔记或 RSS 均返回 404，适合私人告警与个人数据流。",
+      "confirm": "明白了"
+    },
+    "console": {
+      "title": "我的 Bot",
+      "createButton": "新建 Bot",
+      "usageUnlimited": "已创建 {{count}} 个 Bot",
+      "usageLimited": "已创建 {{count}} / {{limit}}",
+      "storageOwnerHint": "附件容量计入主号存储配额",
+      "emptyTitle": "还没有托管的 Bot",
+      "emptyDesc": "创建一个 Bot 信息源，用专属 OpenKey 接入 RoteFeeder 或你的日常自动化脚本。",
+      "disabledBadge": "已停用",
+      "openHomepage": "主页",
+      "disableBot": "停用",
+      "enableBot": "启用",
+      "usernameLabel": "用户名",
+      "nicknameLabel": "名称",
+      "nicknamePlaceholder": "例如：表表",
+      "descriptionLabel": "简介",
+      "saveProfile": "保存资料",
+      "visibilityHeading": "可见性与搜索范围",
+      "visibilityTipLabel": "查看可见性说明",
+      "exploreLockedHint": "探索广场：强制关闭",
+      "visibility": {
+        "public": "公开目录",
+        "publicDesc": "可发现 · 允许关键词公开搜索",
+        "unlisted": "非公开链接",
+        "unlistedDesc": "不进目录 · 凭主页链接订阅",
+        "ownerOnly": "仅自己可见",
+        "ownerOnlyDesc": "私密自用 · 他人访问 404"
+      },
+      "allowExploreLockedTitle": "允许出现在全站探索广场",
+      "allowExploreLockedDesc": "Bot 强制关闭此选项；语义向量索引默认关闭（零 AI Token 消耗）。",
+      "lockedOff": "已锁定关闭",
+      "openKeysTitle": "Bot 专属 OpenKey",
+      "createOpenKey": "新建 Key",
+      "noOpenKeys": "暂无 OpenKey",
+      "deleteBot": "删除 Bot",
+      "createDialogTitle": "新建 Bot",
+      "createDialogDesc": "Bot 依托当前主号托管，创建后会自动签发初始 OpenKey。",
+      "createSubmit": "创建",
+      "cancel": "取消",
+      "deleteConfirmTitle": "删除 Bot",
+      "deleteConfirmDesc": "确定删除「{{name}}」吗？该 Bot 发布的所有笔记、附件与 OpenKey 将一并删除且无法恢复。",
+      "requiredFields": "请填写用户名与名称",
+      "requiresProNotice": "创建 Bot 需要有效的 Pro 订阅",
+      "limitReachedNotice": "已达到 Bot 创建上限（{{limit}} 个）",
+      "createSuccess": "Bot 已创建",
+      "saveSuccess": "已保存",
+      "enabledSuccess": "Bot 已启用",
+      "disabledSuccess": "Bot 已停用",
+      "deleteSuccess": "Bot 已删除",
+      "openKeyCreated": "已新建 OpenKey",
+      "openKeyDeleted": "已删除 OpenKey",
+      "copied": "已复制到剪贴板",
+      "copyFailed": "复制失败",
+      "actionFailed": "操作失败，请稍后重试"
     }
   }
 }

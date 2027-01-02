@@ -95,6 +95,16 @@ function normalizeCertificationFields(value: any): any {
     normalized.certified = normalized.certified ?? normalized.emailVerified;
     delete normalized.emailVerified;
   }
+  if ('accountType' in normalized) {
+    normalized.isBot = normalized.isBot ?? normalized.accountType === 'bot';
+    delete normalized.accountType;
+  }
+  if ('botProfile' in normalized) {
+    if (normalized.botProfile && typeof normalized.botProfile === 'object') {
+      normalized.botOfficial = normalized.botOfficial ?? Boolean(normalized.botProfile.official);
+    }
+    delete normalized.botProfile;
+  }
 
   Object.keys(normalized).forEach((key) => {
     normalized[key] = normalizeCertificationFields(normalized[key]);

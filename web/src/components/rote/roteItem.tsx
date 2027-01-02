@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 
 import { ArticleCard } from '@/components/article/ArticleCard';
 import RoteEditor from '@/components/editor/RoteEditor';
+import { BotIcon } from '@/components/icons/BotIcon';
 import { VerifiedIcon } from '@/components/icons/Verified';
 import { SoftBottom } from '@/components/others/SoftBottom';
 import UserAvatar from '@/components/others/UserAvatar';
@@ -113,7 +114,11 @@ function RoteItem({
             to={`/${rote.author.username}`}
           >
             {isOwner ? profile?.nickname : rote.author.nickname}
-            {rote.author.certified && <VerifiedIcon className="text-theme size-4 shrink-0" />}
+            {rote.author.isBot ? (
+              <BotIcon official={rote.author.botOfficial} className="size-4 shrink-0" />
+            ) : (
+              rote.author.certified && <VerifiedIcon className="text-theme size-4 shrink-0" />
+            )}
           </Link>
 
           <span className="noScrollBar text-info overflow-scroll font-normal text-nowrap">

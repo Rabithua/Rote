@@ -2,11 +2,13 @@ import { eq, sql } from 'drizzle-orm';
 import { mergeAiConversationOwnership } from '../aiConversations/repository';
 import {
   attachments,
+  bots,
   reactions,
   roteChanges,
   rotes,
   resourceStorageAccounts,
   resourceStorageObjects,
+  userBotSubscriptions,
   userOpenKeys,
 } from '../drizzle/schema';
 import { cancelPendingUploadReservationsForUser } from '../resources/service';
@@ -86,6 +88,31 @@ export async function transferContentOwnership(
     .where(eq(userOpenKeys.userid, sourceUserId))
     .returning({ id: userOpenKeys.id });
   mergedData.openKeys = openKeysResult.length;
+
+  // 6b. 迁移名下托管的 Bot 与 Bot 订阅关系
+  await tx
+    .update(bots)
+    .set({ ownerId: targetUserId, updatedAt: new Date() })
+    .where(eq(bots.ownerId, sourceUserId));
+
+  const sourceSubs = await tx
+    .select()
+    .from(userBotSubscriptions)
+    .where(eq(userBotSubscriptions.subscriberId, sourceUserId));
+  for (const sub of sourceSubs) {
+    await tx
+      .insert(userBotSubscriptions)
+      .values({
+        subscriberId: targetUserId,
+        botUserId: sub.botUserId,
+        lastReadAt: sub.lastReadAt,
+        createdAt: sub.createdAt,
+      })
+      .onConflictDoNothing({
+        target: [userBotSubscriptions.subscriberId, userBotSubscriptions.botUserId],
+      });
+  }
+  await tx.delete(userBotSubscriptions).where(eq(userBotSubscriptions.subscriberId, sourceUserId));
 
   // Managed storage follows ownership. Existing objects are never deleted
   // merely because the destination is over its current quota; subsequent

@@ -1,4 +1,7 @@
 import { Hono } from 'hono';
+import { z } from 'zod';
+import { adminUpdateBot } from '../../bots/service';
+import { BotError } from '../../bots/types';
 import {
   InvalidAiUsageFilter,
   parseAiUsageFilters,
@@ -20,7 +23,7 @@ import {
   uncertifyUser,
   updateUserRole,
 } from '../../utils/dbMethods';
-import { createResponse } from '../../utils/main';
+import { createResponse, isValidUUID } from '../../utils/main';
 
 const adminUsersRouter = new Hono<{ Variables: HonoVariables }>();
 
@@ -201,5 +204,40 @@ adminUsersRouter.get('/roles/stats', authenticateJWT, requireSuperAdmin, async (
   const stats = await getRoleStats();
   return c.json(createResponse(stats), 200);
 });
+
+const AdminUpdateBotZod = z.object({
+  official: z.boolean().optional(),
+  status: z.enum(['active', 'disabled']).optional(),
+  semanticIndexEnabled: z.boolean().optional(),
+});
+
+// 管理员更新 Bot 治理状态（official / status / semanticIndexEnabled）
+adminUsersRouter.patch(
+  '/bots/:botId',
+  authenticateJWT,
+  requireSuperAdmin,
+  async (c: HonoContext) => {
+    const botId = c.req.param('botId');
+    if (!botId || !isValidUUID(botId)) {
+      return c.json(createResponse(null, 'Invalid bot ID', 400), 400);
+    }
+    try {
+      const updates = AdminUpdateBotZod.parse(await c.req.json());
+      const updated = await adminUpdateBot(botId, updates);
+      return c.json(createResponse(updated), 200);
+    } catch (error) {
+      if (error instanceof BotError) {
+        return c.json(
+          { ...createResponse(null, error.message, error.status), errorCode: error.code },
+          error.status
+        );
+      }
+      if (error instanceof z.ZodError) {
+        return c.json(createResponse(null, error.issues[0]?.message || 'Invalid input', 400), 400);
+      }
+      throw error;
+    }
+  }
+);
 
 export default adminUsersRouter;

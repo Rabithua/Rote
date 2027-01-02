@@ -1,5 +1,5 @@
 import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
-import { rotes, users } from '../../drizzle/schema';
+import { bots, rotes, users } from '../../drizzle/schema';
 import { isCustomReactionAllowed } from '../../moderation/policy';
 import { presetReactions } from '../../reactions/policy';
 import type { SecurityConfig } from '../../types/config';
@@ -28,8 +28,46 @@ const AUTHOR_QUERY = {
     description: true,
     avatar: true,
     emailVerified: true,
+    accountType: true,
+  },
+  with: {
+    botProfile: {
+      columns: {
+        official: true,
+      },
+    },
   },
 };
+
+function excludeBotAuthorsCondition(authorIdCol: any) {
+  return sql`NOT EXISTS (
+    SELECT 1 FROM "users" bot_u
+    WHERE bot_u."id" = ${authorIdCol} AND bot_u."account_type" = 'bot'
+  )`;
+}
+
+function botProfileAccessCondition(authorIdCol: any, viewerId?: string) {
+  return viewerId
+    ? sql`NOT EXISTS (
+        SELECT 1 FROM "bots" b
+        WHERE b."actor_user_id" = ${authorIdCol}
+          AND (b."status" <> 'active' OR b."visibility" = 'owner_only')
+          AND b."owner_id" <> ${viewerId}
+      )`
+    : sql`NOT EXISTS (
+        SELECT 1 FROM "bots" b
+        WHERE b."actor_user_id" = ${authorIdCol}
+          AND (b."status" <> 'active' OR b."visibility" = 'owner_only')
+      )`;
+}
+
+function publicSearchBotCondition(authorIdCol: any) {
+  return sql`NOT EXISTS (
+    SELECT 1 FROM "bots" b
+    WHERE b."actor_user_id" = ${authorIdCol}
+      AND (b."status" <> 'active' OR b."visibility" <> 'public')
+  )`;
+}
 
 function reactionsQuery(viewerId?: string) {
   const securityConfig = getGlobalConfig<SecurityConfig>('security');
@@ -173,7 +211,10 @@ export async function findRoteById(id: string, viewerId?: string): Promise<any> 
     const rote = await db.query.rotes.findFirst({
       where: (roteTable, { and, eq }) => {
         const visible = subjectIsVisibleToViewer(roteTable.authorid, viewerId);
-        return visible ? and(eq(roteTable.id, id), visible) : eq(roteTable.id, id);
+        const botAccess = botProfileAccessCondition(roteTable.authorid, viewerId);
+        return visible
+          ? and(eq(roteTable.id, id), visible, botAccess)
+          : and(eq(roteTable.id, id), botAccess);
       },
       with: {
         author: AUTHOR_QUERY,
@@ -205,7 +246,10 @@ export async function findRotesByIds(ids: string[], viewerId?: string): Promise<
     const rotesList = await db.query.rotes.findMany({
       where: (roteTable, { and, inArray }) => {
         const visible = subjectIsVisibleToViewer(roteTable.authorid, viewerId);
-        return visible ? and(inArray(roteTable.id, ids), visible) : inArray(roteTable.id, ids);
+        const botAccess = botProfileAccessCondition(roteTable.authorid, viewerId);
+        return visible
+          ? and(inArray(roteTable.id, ids), visible, botAccess)
+          : and(inArray(roteTable.id, ids), botAccess);
       },
       with: {
         author: AUTHOR_QUERY,
@@ -453,7 +497,9 @@ export async function findUserPublicRote(
   viewerId?: string
 ): Promise<any> {
   try {
-    const whereCondition = buildWhereConditions(userid, archived, 'public', filter, viewerId);
+    const baseWhere = buildWhereConditions(userid, archived, 'public', filter, viewerId);
+    const whereCondition = (roteTable: any, ops: any) =>
+      and(baseWhere(roteTable, ops), botProfileAccessCondition(roteTable.authorid, viewerId));
 
     const rotesList = await db.query.rotes.findMany({
       where: whereCondition,
@@ -488,9 +534,10 @@ export async function findPublicRote(
 
     const conditions: any[] = [];
 
-    // 仅公开且未归档的笔记
+    // 仅公开且未归档的笔记；全站探索与随机漫游均强制排除 Bot 账号
     conditions.push(eq(rotes.state, 'public'));
     conditions.push(eq(rotes.archived, false));
+    conditions.push(excludeBotAuthorsCondition(rotes.authorid));
     const visible = subjectIsVisibleToViewer(rotes.authorid, viewerId);
     if (visible) {
       conditions.push(visible);
@@ -614,9 +661,10 @@ export async function findRandomPublicRote(viewerId?: string): Promise<any> {
 
     const conditions: any[] = [];
 
-    // 仅公开且未归档的笔记
+    // 仅公开且未归档的笔记；全站探索与随机漫游均强制排除 Bot 账号
     conditions.push(eq(rotes.state, 'public'));
     conditions.push(eq(rotes.archived, false));
+    conditions.push(excludeBotAuthorsCondition(rotes.authorid));
     const visible = subjectIsVisibleToViewer(rotes.authorid, viewerId);
     if (visible) {
       conditions.push(visible);
@@ -777,14 +825,9 @@ export async function searchPublicRotes(
   viewerId?: string
 ): Promise<any> {
   try {
-    const whereCondition = buildSearchConditions(
-      keyword,
-      undefined,
-      false,
-      'public',
-      filter,
-      viewerId
-    );
+    const baseWhere = buildSearchConditions(keyword, undefined, false, 'public', filter, viewerId);
+    const whereCondition = (roteTable: any, ops: any) =>
+      and(baseWhere(roteTable, ops), publicSearchBotCondition(roteTable.authorid));
 
     const rotesList = await db.query.rotes.findMany({
       where: whereCondition,
@@ -817,14 +860,9 @@ export async function searchUserPublicRotes(
   viewerId?: string
 ): Promise<any> {
   try {
-    const whereCondition = buildSearchConditions(
-      keyword,
-      userid,
-      archived,
-      'public',
-      filter,
-      viewerId
-    );
+    const baseWhere = buildSearchConditions(keyword, userid, archived, 'public', filter, viewerId);
+    const whereCondition = (roteTable: any, ops: any) =>
+      and(baseWhere(roteTable, ops), botProfileAccessCondition(roteTable.authorid, viewerId));
 
     const rotesList = await db.query.rotes.findMany({
       where: whereCondition,
@@ -861,6 +899,7 @@ export async function getRssData(
         email: users.email,
         avatar: users.avatar,
         description: users.description,
+        accountType: users.accountType,
       })
       .from(users)
       .where(eq(users.username, username))
@@ -868,6 +907,17 @@ export async function getRssData(
 
     if (!user) {
       throw new Error('User not found');
+    }
+
+    if (user.accountType === 'bot') {
+      const [botRow] = await db
+        .select({ status: bots.status, visibility: bots.visibility })
+        .from(bots)
+        .where(eq(bots.actorUserId, user.id))
+        .limit(1);
+      if (!botRow || botRow.status !== 'active' || botRow.visibility === 'owner_only') {
+        throw new Error('User not found');
+      }
     }
 
     // 查找该用户的公开笔记
@@ -890,9 +940,14 @@ export async function getRssData(
 
 export async function getAllPublicRssData(limit = 20): Promise<{ notes: any[] }> {
   try {
-    // 查找所有公开笔记
+    // 查找所有公开笔记（全站公共 RSS 强制排除 Bot）
     const notes = await db.query.rotes.findMany({
-      where: (rotes, { eq, and }) => and(eq(rotes.state, 'public'), eq(rotes.archived, false)),
+      where: (roteTable, { eq, and }) =>
+        and(
+          eq(roteTable.state, 'public'),
+          eq(roteTable.archived, false),
+          excludeBotAuthorsCondition(roteTable.authorid)
+        ),
       orderBy: (rotes, { desc }) => [desc(rotes.updatedAt)],
       limit: limit,
       with: {
@@ -915,9 +970,10 @@ export async function getNoteByArticleId(articleId: string, viewerId?: string): 
     const note = await db.query.rotes.findFirst({
       where: (roteTable, { and, eq }) => {
         const visible = subjectIsVisibleToViewer(roteTable.authorid, viewerId);
+        const botAccess = botProfileAccessCondition(roteTable.authorid, viewerId);
         return visible
-          ? and(eq(roteTable.articleId, articleId), visible)
-          : eq(roteTable.articleId, articleId);
+          ? and(eq(roteTable.articleId, articleId), visible, botAccess)
+          : and(eq(roteTable.articleId, articleId), botAccess);
       },
       // 优先返回公开笔记，避免私有笔记先被匹配导致误拒访问
       orderBy: (rotes, { desc, sql }) => [
