@@ -49,6 +49,7 @@ export interface ManagedBotItem {
   description: string | null;
   visibility: BotVisibility;
   status: BotStatus;
+  adminDisabled: boolean;
   official: boolean;
   semanticIndexEnabled: boolean;
   latestNoteAt: string | null;

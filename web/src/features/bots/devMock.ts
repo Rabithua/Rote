@@ -66,6 +66,7 @@ interface MockBotSeed {
   official: boolean;
   visibility: BotVisibility;
   status: BotStatus;
+  adminDisabled?: boolean;
   semanticIndexEnabled: boolean;
   owner: { username: string; nickname: string };
   ownedByViewer: boolean;
@@ -711,6 +712,7 @@ export function mockFetchBotProfile(username: string): Profile | null {
     bot: {
       visibility: bot.visibility,
       status: bot.status,
+      adminDisabled: Boolean(bot.adminDisabled),
       official: bot.official,
       owner: resolveMockOwner(bot.owner),
       viewerHasSubscribed: state.subscribedIds.has(bot.botId),
@@ -730,6 +732,7 @@ export function mockFetchOwnedBots(forcedScenario?: BotMockScenario): OwnedBotsR
     description: b.description,
     visibility: b.visibility,
     status: b.status,
+    adminDisabled: Boolean(b.adminDisabled),
     official: b.official,
     semanticIndexEnabled: b.semanticIndexEnabled,
     latestNoteAt: b.notes[0] ? minutesAgoIso(b.notes[0].minutesAgo) : null,
@@ -751,6 +754,7 @@ export function mockCreateManagedBot(payload: {
   nickname: string;
   description?: string | null;
   avatar?: string | null;
+  avatarAttachmentId?: string | null;
   visibility?: BotVisibility;
 }): { bot: ManagedBotItem; openKey: OpenKey } {
   const state = ensureState();
@@ -794,6 +798,7 @@ export function mockCreateManagedBot(payload: {
       description: seed.description,
       visibility: seed.visibility,
       status: seed.status,
+      adminDisabled: false,
       official: seed.official,
       semanticIndexEnabled: seed.semanticIndexEnabled,
       latestNoteAt: null,
@@ -815,6 +820,7 @@ export function mockUpdateManagedBot(
     avatarAttachmentId?: string | null;
     visibility?: BotVisibility;
     status?: BotStatus;
+    adminDisabled?: boolean;
     official?: boolean;
     semanticIndexEnabled?: boolean;
   }
@@ -831,6 +837,7 @@ export function mockUpdateManagedBot(
   }
   if (payload.visibility !== undefined) bot.visibility = payload.visibility;
   if (payload.status !== undefined) bot.status = payload.status;
+  if (payload.adminDisabled !== undefined) bot.adminDisabled = payload.adminDisabled;
   if (payload.official !== undefined) bot.official = payload.official;
   if (payload.semanticIndexEnabled !== undefined) {
     bot.semanticIndexEnabled = payload.semanticIndexEnabled;
@@ -845,6 +852,7 @@ export function mockUpdateManagedBot(
     description: bot.description,
     visibility: bot.visibility,
     status: bot.status,
+    adminDisabled: Boolean(bot.adminDisabled),
     official: bot.official,
     semanticIndexEnabled: bot.semanticIndexEnabled,
     latestNoteAt: bot.notes[0] ? minutesAgoIso(bot.notes[0].minutesAgo) : null,

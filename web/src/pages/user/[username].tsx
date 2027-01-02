@@ -243,6 +243,7 @@ function UserPage() {
               <div className="ml-auto flex items-center gap-1">
                 {userInfo.isBot &&
                   userInfo.bot?.status === 'active' &&
+                  !userInfo.bot?.adminDisabled &&
                   !userInfo.viewerHasBlocked && (
                     <Tooltip>
                       <TooltipTrigger asChild>

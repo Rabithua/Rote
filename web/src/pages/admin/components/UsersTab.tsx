@@ -50,10 +50,12 @@ interface User {
   nickname: string | null;
   avatar: string | null;
   role: string;
+  accountType?: 'human' | 'bot';
   isBot?: boolean;
   certified: boolean;
   botVisibility?: 'public' | 'unlisted' | 'owner_only' | null;
   botStatus?: 'active' | 'disabled' | null;
+  botAdminDisabled?: boolean | null;
   botOfficial?: boolean | null;
   botSemanticIndexEnabled?: boolean | null;
   botOwnerUsername?: string | null;
@@ -159,7 +161,7 @@ export default function UsersTab({ onSavingChange }: UsersTabProps) {
 
   const handleUpdateBotGovernance = async (
     userId: string,
-    payload: { official?: boolean; status?: 'active' | 'disabled'; semanticIndexEnabled?: boolean }
+    payload: { official?: boolean; adminDisabled?: boolean; semanticIndexEnabled?: boolean }
   ) => {
     setCertificationUserId(userId);
     try {
@@ -287,182 +289,185 @@ export default function UsersTab({ onSavingChange }: UsersTabProps) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {data.users.map((user) => (
-                    <TableRow key={user.id}>
-                      <TableCell>
-                        <Avatar className="size-8">
-                          <AvatarImage src={user.avatar || undefined} alt={user.username} />
-                          <AvatarFallback>{user.username.charAt(0).toUpperCase()}</AvatarFallback>
-                        </Avatar>
-                      </TableCell>
-                      <TableCell
-                        className="cursor-pointer font-medium hover:underline"
-                        onClick={() => {
-                          window.open(`/${user.username}`, '_blank');
-                        }}
-                      >
-                        <span className="inline-flex items-center gap-1.5">
-                          <span>{user.username}</span>
-                          {user.isBot && (
-                            <BotIcon official={Boolean(user.botOfficial)} showTooltip={false} />
-                          )}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        {user.isBot && user.botOwnerUsername
-                          ? `@${user.botOwnerUsername}`
-                          : user.email}
-                      </TableCell>
-                      <TableCell>{user.nickname || '-'}</TableCell>
-                      <TableCell>
-                        {user.isBot ? (
-                          <Badge
-                            variant={user.botStatus === 'disabled' ? 'destructive' : 'secondary'}
-                          >
-                            {user.botStatus === 'disabled'
-                              ? t('table.botDisabled')
-                              : t('table.bot')}
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline">{user.role}</Badge>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {user.certified ? (
-                          <Badge variant="default" className="gap-1">
-                            <CheckCircle2 className="size-3" />
-                            {t('table.certified')}
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline" className="gap-1">
-                            <X className="size-3" />
-                            {t('table.uncertified')}
-                          </Badge>
-                        )}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">{user.roteCount ?? 0}</TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {user.attachmentCount ?? 0}
-                      </TableCell>
-                      <TableCell>{formatDate(user.createdAt)}</TableCell>
-                      <TableCell className="text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="sm">
-                              <Ellipsis className="size-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem
-                              onClick={() => {
-                                window.open(`/${user.username}`, '_blank');
-                              }}
-                            >
-                              <ExternalLink className="mr-2 size-4" />
-                              {t('table.homepage')}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setPermissionUser(user)}>
-                              <KeyRound className="mr-2 size-4" />
-                              {t('table.permissions')}
-                            </DropdownMenuItem>
-                            {user.isBot ? (
-                              <>
-                                <DropdownMenuItem
-                                  onClick={() =>
-                                    void handleUpdateBotGovernance(user.id, {
-                                      official: !user.botOfficial,
-                                    })
-                                  }
-                                  disabled={certificationUserId === user.id}
-                                >
-                                  {certificationUserId === user.id ? (
-                                    <Loader className="size-4 animate-spin" />
-                                  ) : (
-                                    <CheckCircle2 className="size-4" />
-                                  )}
-                                  {user.botOfficial
-                                    ? t('table.removeBotOfficial')
-                                    : t('table.markBotOfficial')}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  onClick={() =>
-                                    void handleUpdateBotGovernance(user.id, {
-                                      status: user.botStatus === 'disabled' ? 'active' : 'disabled',
-                                    })
-                                  }
-                                  disabled={certificationUserId === user.id}
-                                >
-                                  {certificationUserId === user.id ? (
-                                    <Loader className="size-4 animate-spin" />
-                                  ) : (
-                                    <Ban className="size-4" />
-                                  )}
-                                  {user.botStatus === 'disabled'
-                                    ? t('table.enableBot')
-                                    : t('table.disableBot')}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  onClick={() =>
-                                    void handleUpdateBotGovernance(user.id, {
-                                      semanticIndexEnabled: !user.botSemanticIndexEnabled,
-                                    })
-                                  }
-                                  disabled={certificationUserId === user.id}
-                                >
-                                  {certificationUserId === user.id ? (
-                                    <Loader className="size-4 animate-spin" />
-                                  ) : (
-                                    <Sparkles className="size-4" />
-                                  )}
-                                  {user.botSemanticIndexEnabled
-                                    ? t('table.disableBotSemantic')
-                                    : t('table.enableBotSemantic')}
-                                </DropdownMenuItem>
-                              </>
-                            ) : !user.certified ? (
-                              <DropdownMenuItem
-                                onClick={() => handleCertifyUser(user.id)}
-                                disabled={certificationUserId === user.id}
-                              >
-                                {certificationUserId === user.id ? (
-                                  <Loader className="mr-2 size-4 animate-spin" />
-                                ) : (
-                                  <CheckCircle2 className="mr-2 size-4" />
-                                )}
-                                {t('table.certify')}
-                              </DropdownMenuItem>
-                            ) : (
-                              <DropdownMenuItem
-                                onClick={() => handleUncertifyUser(user.id)}
-                                disabled={certificationUserId === user.id}
-                              >
-                                {certificationUserId === user.id ? (
-                                  <Loader className="mr-2 size-4 animate-spin" />
-                                ) : (
-                                  <Ban className="mr-2 size-4" />
-                                )}
-                                {t('table.uncertify')}
-                              </DropdownMenuItem>
+                  {data.users.map((user) => {
+                    const isBotUser = Boolean(user.isBot || user.accountType === 'bot');
+                    return (
+                      <TableRow key={user.id}>
+                        <TableCell>
+                          <Avatar className="size-8">
+                            <AvatarImage src={user.avatar || undefined} alt={user.username} />
+                            <AvatarFallback>{user.username.charAt(0).toUpperCase()}</AvatarFallback>
+                          </Avatar>
+                        </TableCell>
+                        <TableCell
+                          className="cursor-pointer font-medium hover:underline"
+                          onClick={() => {
+                            window.open(`/${user.username}`, '_blank');
+                          }}
+                        >
+                          <span className="inline-flex items-center gap-1.5">
+                            <span>{user.username}</span>
+                            {isBotUser && (
+                              <BotIcon official={Boolean(user.botOfficial)} showTooltip={false} />
                             )}
-                            {isSuperAdmin && (
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          {isBotUser && user.botOwnerUsername
+                            ? `@${user.botOwnerUsername}`
+                            : user.email}
+                        </TableCell>
+                        <TableCell>{user.nickname || '-'}</TableCell>
+                        <TableCell>
+                          {isBotUser ? (
+                            user.botAdminDisabled ? (
+                              <Badge variant="destructive">{t('table.botSuspended')}</Badge>
+                            ) : user.botStatus === 'disabled' ? (
+                              <Badge variant="outline">{t('table.botDisabled')}</Badge>
+                            ) : (
+                              <Badge variant="secondary">{t('table.bot')}</Badge>
+                            )
+                          ) : (
+                            <Badge variant="outline">{user.role}</Badge>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {user.certified ? (
+                            <Badge variant="default" className="gap-1">
+                              <CheckCircle2 className="size-3" />
+                              {t('table.certified')}
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="gap-1">
+                              <X className="size-3" />
+                              {t('table.uncertified')}
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">{user.roteCount ?? 0}</TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          {user.attachmentCount ?? 0}
+                        </TableCell>
+                        <TableCell>{formatDate(user.createdAt)}</TableCell>
+                        <TableCell className="text-right">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="sm">
+                                <Ellipsis className="size-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
                               <DropdownMenuItem
                                 onClick={() => {
-                                  if (user.role !== 'super_admin') {
-                                    setDeleteUserId(user.id);
-                                  }
+                                  window.open(`/${user.username}`, '_blank');
                                 }}
-                                disabled={user.role === 'super_admin'}
-                                variant={user.role === 'super_admin' ? 'default' : 'destructive'}
                               >
-                                <Trash2 className="mr-2 size-4" />
-                                {t('table.delete')}
+                                <ExternalLink className="mr-2 size-4" />
+                                {t('table.homepage')}
                               </DropdownMenuItem>
-                            )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                              <DropdownMenuItem onClick={() => setPermissionUser(user)}>
+                                <KeyRound className="mr-2 size-4" />
+                                {t('table.permissions')}
+                              </DropdownMenuItem>
+                              {isBotUser ? (
+                                <>
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      void handleUpdateBotGovernance(user.id, {
+                                        official: !user.botOfficial,
+                                      })
+                                    }
+                                    disabled={certificationUserId === user.id}
+                                  >
+                                    {certificationUserId === user.id ? (
+                                      <Loader className="size-4 animate-spin" />
+                                    ) : (
+                                      <CheckCircle2 className="size-4" />
+                                    )}
+                                    {user.botOfficial
+                                      ? t('table.removeBotOfficial')
+                                      : t('table.markBotOfficial')}
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      void handleUpdateBotGovernance(user.id, {
+                                        adminDisabled: !user.botAdminDisabled,
+                                      })
+                                    }
+                                    disabled={certificationUserId === user.id}
+                                  >
+                                    {certificationUserId === user.id ? (
+                                      <Loader className="size-4 animate-spin" />
+                                    ) : (
+                                      <Ban className="size-4" />
+                                    )}
+                                    {user.botAdminDisabled
+                                      ? t('table.unsuspendBot')
+                                      : t('table.suspendBot')}
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      void handleUpdateBotGovernance(user.id, {
+                                        semanticIndexEnabled: !user.botSemanticIndexEnabled,
+                                      })
+                                    }
+                                    disabled={certificationUserId === user.id}
+                                  >
+                                    {certificationUserId === user.id ? (
+                                      <Loader className="size-4 animate-spin" />
+                                    ) : (
+                                      <Sparkles className="size-4" />
+                                    )}
+                                    {user.botSemanticIndexEnabled
+                                      ? t('table.disableBotSemantic')
+                                      : t('table.enableBotSemantic')}
+                                  </DropdownMenuItem>
+                                </>
+                              ) : !user.certified ? (
+                                <DropdownMenuItem
+                                  onClick={() => handleCertifyUser(user.id)}
+                                  disabled={certificationUserId === user.id}
+                                >
+                                  {certificationUserId === user.id ? (
+                                    <Loader className="mr-2 size-4 animate-spin" />
+                                  ) : (
+                                    <CheckCircle2 className="mr-2 size-4" />
+                                  )}
+                                  {t('table.certify')}
+                                </DropdownMenuItem>
+                              ) : (
+                                <DropdownMenuItem
+                                  onClick={() => handleUncertifyUser(user.id)}
+                                  disabled={certificationUserId === user.id}
+                                >
+                                  {certificationUserId === user.id ? (
+                                    <Loader className="mr-2 size-4 animate-spin" />
+                                  ) : (
+                                    <Ban className="mr-2 size-4" />
+                                  )}
+                                  {t('table.uncertify')}
+                                </DropdownMenuItem>
+                              )}
+                              {isSuperAdmin && (
+                                <DropdownMenuItem
+                                  onClick={() => {
+                                    if (user.role !== 'super_admin') {
+                                      setDeleteUserId(user.id);
+                                    }
+                                  }}
+                                  disabled={user.role === 'super_admin'}
+                                  variant={user.role === 'super_admin' ? 'default' : 'destructive'}
+                                >
+                                  <Trash2 className="mr-2 size-4" />
+                                  {t('table.delete')}
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             </div>

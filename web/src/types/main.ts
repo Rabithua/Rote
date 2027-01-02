@@ -173,6 +173,7 @@ export type Profile =
       bot?: {
         visibility: 'public' | 'unlisted' | 'owner_only';
         status: 'active' | 'disabled';
+        adminDisabled?: boolean;
         official: boolean;
         owner: {
           username: string;

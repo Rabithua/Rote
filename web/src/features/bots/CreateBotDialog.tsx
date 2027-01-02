@@ -22,6 +22,7 @@ export interface CreateBotFormState {
   nickname: string;
   description: string;
   avatar: string;
+  avatarAttachmentId: string | null;
   visibility: BotVisibility;
 }
 

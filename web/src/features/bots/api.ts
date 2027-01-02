@@ -83,6 +83,7 @@ export async function createManagedBot(payload: {
   nickname: string;
   description?: string | null;
   avatar?: string | null;
+  avatarAttachmentId?: string | null;
   visibility?: BotVisibility;
 }): Promise<{ bot: ManagedBotItem; openKey: OpenKey }> {
   if (import.meta.env.DEV && isBotMockEnabled()) return mockCreateManagedBot(payload);
@@ -163,7 +164,7 @@ export async function deleteBotOpenKey(botId: string, keyId: string): Promise<vo
 
 export async function adminUpdateBotGovernance(
   botId: string,
-  payload: { official?: boolean; status?: BotStatus; semanticIndexEnabled?: boolean }
+  payload: { official?: boolean; adminDisabled?: boolean; semanticIndexEnabled?: boolean }
 ) {
   if (import.meta.env.DEV && isBotMockEnabled()) return mockUpdateManagedBot(botId, payload);
   const res = await patch(`/admin/bots/${botId}`, payload);

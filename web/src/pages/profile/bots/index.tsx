@@ -57,6 +57,7 @@ const INITIAL_CREATE_FORM: CreateBotFormState = {
   nickname: '',
   description: '',
   avatar: '',
+  avatarAttachmentId: null,
   visibility: 'unlisted',
 };
 
@@ -87,6 +88,7 @@ export default function MyBotsPage() {
 
   // Avatar upload & crop shared across Create and Edit
   const avatarInputRef = useRef<HTMLInputElement>(null);
+  const loadedBotIdRef = useRef<string | null>(null);
   const [avatarCropTarget, setAvatarCropTarget] = useState<'create' | 'edit' | null>(null);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarUploading, setAvatarUploading] = useState(false);
@@ -105,7 +107,12 @@ export default function MyBotsPage() {
     : null;
 
   useEffect(() => {
-    if (selectedBot) {
+    if (!selectedBot) {
+      loadedBotIdRef.current = null;
+      return;
+    }
+    if (loadedBotIdRef.current !== selectedBot.botId) {
+      loadedBotIdRef.current = selectedBot.botId;
       setEditForm({
         nickname: selectedBot.nickname ?? '',
         description: selectedBot.description ?? '',
@@ -113,7 +120,7 @@ export default function MyBotsPage() {
         avatarAttachmentId: null,
       });
     }
-  }, [selectedBot?.botId, selectedBot?.nickname, selectedBot?.description, selectedBot?.avatar]);
+  }, [selectedBot]);
 
   const {
     data: openKeys,
@@ -152,7 +159,7 @@ export default function MyBotsPage() {
       if (import.meta.env.DEV && isBotMockEnabled()) {
         const dataUrl = await blobToDataUrl(croppedBlob);
         if (avatarCropTarget === 'create') {
-          setCreateForm((prev) => ({ ...prev, avatar: dataUrl }));
+          setCreateForm((prev) => ({ ...prev, avatar: dataUrl, avatarAttachmentId: null }));
         } else if (selectedBot) {
           await updateManagedBot(selectedBot.botId, { avatar: dataUrl });
           setEditForm((prev) => ({ ...prev, avatar: dataUrl, avatarAttachmentId: null }));
@@ -165,13 +172,18 @@ export default function MyBotsPage() {
         });
         const url = profileAttachmentUrl(attachment);
         if (avatarCropTarget === 'create') {
-          setCreateForm((prev) => ({ ...prev, avatar: url }));
+          setCreateForm((prev) => ({
+            ...prev,
+            avatar: url,
+            avatarAttachmentId: attachment.id,
+          }));
         } else if (selectedBot) {
           await updateManagedBot(selectedBot.botId, {
             avatar: url,
             avatarAttachmentId: attachment.id,
           });
-          setEditForm((prev) => ({ ...prev, avatar: url, avatarAttachmentId: attachment.id }));
+          // Merge only avatar into editForm so unsaved nickname/description edits stay intact.
+          setEditForm((prev) => ({ ...prev, avatar: url, avatarAttachmentId: null }));
           await mutateOwned();
           toast.success(t('saveSuccess'));
         }
@@ -210,6 +222,9 @@ export default function MyBotsPage() {
         nickname: createForm.nickname.trim(),
         description: createForm.description.trim() || null,
         avatar: createForm.avatar.trim() || null,
+        ...(createForm.avatarAttachmentId
+          ? { avatarAttachmentId: createForm.avatarAttachmentId }
+          : {}),
         visibility: createForm.visibility,
       });
       await mutateOwned();
@@ -227,11 +242,20 @@ export default function MyBotsPage() {
     if (!selectedBot) return;
     setBusyAction('save');
     try {
+      const nextNickname = editForm.nickname.trim() || selectedBot.username;
+      const nextDescription = editForm.description.trim() || null;
+      const nextAvatar = editForm.avatar.trim() || null;
       await updateManagedBot(selectedBot.botId, {
-        nickname: editForm.nickname.trim() || selectedBot.username,
-        description: editForm.description.trim() || null,
-        avatar: editForm.avatar.trim() || null,
+        nickname: nextNickname,
+        description: nextDescription,
+        avatar: nextAvatar,
         ...(editForm.avatarAttachmentId ? { avatarAttachmentId: editForm.avatarAttachmentId } : {}),
+      });
+      setEditForm({
+        nickname: nextNickname,
+        description: nextDescription ?? '',
+        avatar: nextAvatar ?? '',
+        avatarAttachmentId: null,
       });
       await mutateOwned();
       toast.success(t('saveSuccess'));
@@ -457,8 +481,12 @@ export default function MyBotsPage() {
                               {bot.nickname || bot.username}
                             </span>
                             <BotIcon official={bot.official} showTooltip={false} />
-                            {bot.status === 'disabled' && (
-                              <Badge variant="destructive">{t('disabledBadge')}</Badge>
+                            {bot.adminDisabled ? (
+                              <Badge variant="destructive">{t('suspendedBadge')}</Badge>
+                            ) : (
+                              bot.status === 'disabled' && (
+                                <Badge variant="secondary">{t('disabledBadge')}</Badge>
+                              )
                             )}
                           </div>
                           <div className="text-muted-foreground truncate text-xs">

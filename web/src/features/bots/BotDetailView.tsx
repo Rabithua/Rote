@@ -109,8 +109,10 @@ export default function BotDetailView({
             <div className="flex items-center gap-1.5 text-base font-semibold">
               <span className="truncate">{bot.nickname || bot.username}</span>
               <BotIcon official={bot.official} showTooltip={false} />
-              {bot.status === 'disabled' && (
-                <Badge variant="destructive">{t('disabledBadge')}</Badge>
+              {bot.adminDisabled ? (
+                <Badge variant="destructive">{t('suspendedBadge')}</Badge>
+              ) : (
+                bot.status === 'disabled' && <Badge variant="secondary">{t('disabledBadge')}</Badge>
               )}
             </div>
             <div className="text-muted-foreground font-mono text-sm">@{bot.username}</div>
@@ -220,11 +222,17 @@ export default function BotDetailView({
           <p className="text-muted-foreground text-sm">{t('dangerDesc')}</p>
         </div>
 
+        {bot.adminDisabled && (
+          <div className="border-destructive/30 bg-destructive/10 text-destructive rounded-md border p-3 text-sm">
+            {t('suspendedNotice')}
+          </div>
+        )}
+
         <div className="space-y-2.5">
           <Button
             type="button"
             variant="outline"
-            disabled={busyAction === 'status'}
+            disabled={busyAction === 'status' || bot.adminDisabled}
             onClick={() => void onToggleStatus()}
             className="w-full cursor-pointer"
           >

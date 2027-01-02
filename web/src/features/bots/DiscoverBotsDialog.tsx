@@ -110,6 +110,7 @@ export default function DiscoverBotsDialog({
                           <Link
                             to={`/${bot.username}`}
                             onClick={() => onOpenChange(false)}
+                            aria-label={displayName}
                             className="block rounded-full"
                           >
                             <UserAvatar
@@ -165,6 +166,8 @@ export default function DiscoverBotsDialog({
                         <Link
                           to={`/${bot.username}`}
                           onClick={() => onOpenChange(false)}
+                          aria-hidden="true"
+                          tabIndex={-1}
                           className="shrink-0"
                         >
                           <UserAvatar avatar={bot.avatar} className="size-9 border" />
