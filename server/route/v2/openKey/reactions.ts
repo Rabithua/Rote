@@ -34,8 +34,10 @@ router.post('/reactions', requireOpenKeyPerm('ADDREACTION'), async (c: HonoConte
       ip: getClientIp(c),
     });
   }
-  const note = await findRoteById(roteid);
-  if (!note) throw new Error('Rote not found');
+  const note = await findRoteById(roteid, openKey.userid);
+  if (!note || (note.state !== 'public' && note.authorid !== openKey.userid)) {
+    throw new Error('Rote not found');
+  }
   await assertUsersMayInteract(openKey.userid, note.authorid);
   const reaction = await addReaction({
     type,

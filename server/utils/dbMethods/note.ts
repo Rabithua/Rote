@@ -1,4 +1,9 @@
 import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import {
+  botProfileAccessCondition,
+  excludeBotAuthorsCondition,
+  publicSearchBotCondition,
+} from '../../bots/sqlPredicates';
 import { bots, rotes, users } from '../../drizzle/schema';
 import { isCustomReactionAllowed } from '../../moderation/policy';
 import { presetReactions } from '../../reactions/policy';
@@ -38,36 +43,6 @@ const AUTHOR_QUERY = {
     },
   },
 };
-
-function excludeBotAuthorsCondition(authorIdCol: any) {
-  return sql`NOT EXISTS (
-    SELECT 1 FROM "users" bot_u
-    WHERE bot_u."id" = ${authorIdCol} AND bot_u."account_type" = 'bot'
-  )`;
-}
-
-function botProfileAccessCondition(authorIdCol: any, viewerId?: string) {
-  return viewerId
-    ? sql`NOT EXISTS (
-        SELECT 1 FROM "bots" b
-        WHERE b."actor_user_id" = ${authorIdCol}
-          AND (b."status" <> 'active' OR b."visibility" = 'owner_only')
-          AND b."owner_id" <> ${viewerId}
-      )`
-    : sql`NOT EXISTS (
-        SELECT 1 FROM "bots" b
-        WHERE b."actor_user_id" = ${authorIdCol}
-          AND (b."status" <> 'active' OR b."visibility" = 'owner_only')
-      )`;
-}
-
-function publicSearchBotCondition(authorIdCol: any) {
-  return sql`NOT EXISTS (
-    SELECT 1 FROM "bots" b
-    WHERE b."actor_user_id" = ${authorIdCol}
-      AND (b."status" <> 'active' OR b."visibility" <> 'public')
-  )`;
-}
 
 function reactionsQuery(viewerId?: string) {
   const securityConfig = getGlobalConfig<SecurityConfig>('security');
@@ -911,11 +886,20 @@ export async function getRssData(
 
     if (user.accountType === 'bot') {
       const [botRow] = await db
-        .select({ status: bots.status, visibility: bots.visibility })
+        .select({
+          status: bots.status,
+          adminDisabled: bots.adminDisabled,
+          visibility: bots.visibility,
+        })
         .from(bots)
         .where(eq(bots.actorUserId, user.id))
         .limit(1);
-      if (!botRow || botRow.status !== 'active' || botRow.visibility === 'owner_only') {
+      if (
+        !botRow ||
+        botRow.status !== 'active' ||
+        botRow.adminDisabled ||
+        botRow.visibility === 'owner_only'
+      ) {
         throw new Error('User not found');
       }
     }

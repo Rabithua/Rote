@@ -1,6 +1,8 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { deleteUnboundAttachments } from '../../../attachments/unboundCleanup';
+import { enforceBotOpenKeyPublishQuota } from '../../../bots/rateLimit';
+import { countActionableImportItems } from '../../../imports/importService';
 import { authorizeOpenKeyImportAttachments } from '../../../imports/openKeyImportAttachments';
 import { parseOpenKeyImport, requireImportPermissions } from '../../../imports/openKeyImportPolicy';
 import { cancelUploadReservation, getPendingUploadReservation } from '../../../resources/service';
@@ -21,6 +23,8 @@ router.post('/imports', async (c) => {
   const key = requireOpenKey(c);
   const payload = parseOpenKeyImport(await c.req.json(), key.permissions);
   await authorizeOpenKeyImportAttachments(key.userid, key.permissions, payload);
+  const actionableItems = await countActionableImportItems(key.userid, payload);
+  await enforceBotOpenKeyPublishQuota(c, actionableItems);
   return c.json(createResponse(await importData(key.userid, payload)));
 });
 

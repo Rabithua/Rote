@@ -1,5 +1,5 @@
-import { and, asc, desc, eq, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
-import { userBlocks, userBotSubscriptions, users } from '../../drizzle/schema';
+import { and, asc, desc, eq, inArray, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { bots, userBlocks, userBotSubscriptions, users } from '../../drizzle/schema';
 import db from '../drizzle';
 import { DatabaseError } from './common';
 
@@ -27,13 +27,25 @@ export async function createUserBlock(blockerId: string, blockedId: string): Pro
         .onConflictDoNothing({
           target: [userBlocks.blockerId, userBlocks.blockedId],
         });
-      // Blocking a Bot automatically removes the blocker's subscription to it.
+      // Blocking a Bot or a human Bot owner removes subscriptions across both sides' Bots.
       await tx
         .delete(userBotSubscriptions)
         .where(
-          and(
-            eq(userBotSubscriptions.subscriberId, blockerId),
-            eq(userBotSubscriptions.botUserId, blockedId)
+          or(
+            and(
+              eq(userBotSubscriptions.subscriberId, blockerId),
+              or(
+                eq(userBotSubscriptions.botUserId, blockedId),
+                sql`${userBotSubscriptions.botUserId} IN (SELECT b."actor_user_id" FROM "bots" b WHERE b."owner_id" = ${blockedId})`
+              )
+            ),
+            and(
+              eq(userBotSubscriptions.subscriberId, blockedId),
+              or(
+                eq(userBotSubscriptions.botUserId, blockerId),
+                sql`${userBotSubscriptions.botUserId} IN (SELECT b."actor_user_id" FROM "bots" b WHERE b."owner_id" = ${blockerId})`
+              )
+            )
           )
         );
     });
@@ -91,6 +103,24 @@ export async function getUserBlockRelationship(
   targetId: string
 ): Promise<UserBlockRelationship> {
   try {
+    if (viewerId === targetId) {
+      return { viewerHasBlocked: false, targetHasBlocked: false };
+    }
+
+    const botRows = await db
+      .select({
+        actorUserId: bots.actorUserId,
+        ownerId: bots.ownerId,
+      })
+      .from(bots)
+      .where(inArray(bots.actorUserId, [viewerId, targetId]));
+
+    const viewerOwnerId = botRows.find((row) => row.actorUserId === viewerId)?.ownerId;
+    const targetOwnerId = botRows.find((row) => row.actorUserId === targetId)?.ownerId;
+
+    const viewerPrincipals = [...new Set([viewerId, ...(viewerOwnerId ? [viewerOwnerId] : [])])];
+    const targetPrincipals = [...new Set([targetId, ...(targetOwnerId ? [targetOwnerId] : [])])];
+
     const relationships = await db
       .select({
         blockerId: userBlocks.blockerId,
@@ -99,17 +129,26 @@ export async function getUserBlockRelationship(
       .from(userBlocks)
       .where(
         or(
-          and(eq(userBlocks.blockerId, viewerId), eq(userBlocks.blockedId, targetId)),
-          and(eq(userBlocks.blockerId, targetId), eq(userBlocks.blockedId, viewerId))
+          and(
+            inArray(userBlocks.blockerId, viewerPrincipals),
+            inArray(userBlocks.blockedId, targetPrincipals)
+          ),
+          and(
+            inArray(userBlocks.blockerId, targetPrincipals),
+            inArray(userBlocks.blockedId, viewerPrincipals)
+          )
         )
       );
 
+    const viewerSet = new Set(viewerPrincipals);
+    const targetSet = new Set(targetPrincipals);
+
     return {
       viewerHasBlocked: relationships.some(
-        ({ blockerId, blockedId }) => blockerId === viewerId && blockedId === targetId
+        ({ blockerId, blockedId }) => viewerSet.has(blockerId) && targetSet.has(blockedId)
       ),
       targetHasBlocked: relationships.some(
-        ({ blockerId, blockedId }) => blockerId === targetId && blockedId === viewerId
+        ({ blockerId, blockedId }) => targetSet.has(blockerId) && viewerSet.has(blockedId)
       ),
     };
   } catch (error) {
@@ -128,6 +167,7 @@ export async function hasBlockInEitherDirection(
 /**
  * SQL predicate used by viewer-aware content queries. It must be included in
  * the database WHERE clause before offset/limit are applied.
+ * Extends block relationships across managed Bots and their human owners.
  */
 export function subjectIsVisibleToViewer(
   subjectId: SQLWrapper,
@@ -139,9 +179,40 @@ export function subjectIsVisibleToViewer(
     SELECT 1
     FROM "user_blocks" AS viewer_blocks
     WHERE (
-      (viewer_blocks."blockerId" = ${viewerId} AND viewer_blocks."blockedId" = ${subjectId})
-      OR
-      (viewer_blocks."blockerId" = ${subjectId} AND viewer_blocks."blockedId" = ${viewerId})
+      (
+        viewer_blocks."blockerId" = ${viewerId}
+        OR EXISTS (
+          SELECT 1 FROM "bots" vb
+          WHERE vb."actor_user_id" = ${viewerId}
+            AND vb."owner_id" = viewer_blocks."blockerId"
+        )
+      )
+      AND (
+        viewer_blocks."blockedId" = ${subjectId}
+        OR EXISTS (
+          SELECT 1 FROM "bots" sb
+          WHERE sb."actor_user_id" = ${subjectId}
+            AND sb."owner_id" = viewer_blocks."blockedId"
+        )
+      )
+    )
+    OR (
+      (
+        viewer_blocks."blockerId" = ${subjectId}
+        OR EXISTS (
+          SELECT 1 FROM "bots" sb
+          WHERE sb."actor_user_id" = ${subjectId}
+            AND sb."owner_id" = viewer_blocks."blockerId"
+        )
+      )
+      AND (
+        viewer_blocks."blockedId" = ${viewerId}
+        OR EXISTS (
+          SELECT 1 FROM "bots" vb
+          WHERE vb."actor_user_id" = ${viewerId}
+            AND vb."owner_id" = viewer_blocks."blockedId"
+        )
+      )
     )
   )`;
 }

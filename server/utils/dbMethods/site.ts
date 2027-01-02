@@ -1,5 +1,5 @@
-import { and, eq } from 'drizzle-orm';
-import { rotes, users } from '../../drizzle/schema';
+import { and, eq, isNull, or } from 'drizzle-orm';
+import { bots, rotes, users } from '../../drizzle/schema';
 import db from '../drizzle';
 import { DatabaseError } from './common';
 
@@ -20,16 +20,32 @@ export interface SitemapData {
   notes: SitemapNote[];
 }
 
+function sitemapPublicAuthorCondition() {
+  return or(
+    and(eq(users.accountType, 'human'), isNull(bots.actorUserId)),
+    and(
+      eq(users.accountType, 'bot'),
+      eq(bots.status, 'active'),
+      eq(bots.adminDisabled, false),
+      eq(bots.visibility, 'public')
+    )
+  )!;
+}
+
 // 站点相关方法
 export async function getSiteMapData(): Promise<SitemapData> {
   try {
+    const publicAuthor = sitemapPublicAuthorCondition();
+
     const usersList = await db
       .select({
         username: users.username,
         nickname: users.nickname,
         updatedAt: users.updatedAt,
       })
-      .from(users);
+      .from(users)
+      .leftJoin(bots, eq(bots.actorUserId, users.id))
+      .where(publicAuthor);
 
     const publicNotes = await db
       .select({
@@ -39,7 +55,8 @@ export async function getSiteMapData(): Promise<SitemapData> {
       })
       .from(rotes)
       .innerJoin(users, eq(rotes.authorid, users.id))
-      .where(and(eq(rotes.state, 'public'), eq(rotes.archived, false)));
+      .leftJoin(bots, eq(bots.actorUserId, users.id))
+      .where(and(eq(rotes.state, 'public'), eq(rotes.archived, false), publicAuthor));
 
     return { users: usersList, notes: publicNotes };
   } catch (error) {

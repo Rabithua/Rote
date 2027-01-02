@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { enforceBotOpenKeyPublishQuota } from '../../../bots/rateLimit';
 import { assertContentAllowed } from '../../../moderation/service';
 import type { HonoContext, HonoVariables } from '../../../types/hono';
 import {
@@ -20,6 +21,7 @@ const router = new Hono<{ Variables: HonoVariables }>();
 router.post('/articles', requireOpenKeyPerm('SENDARTICLE'), async (c: HonoContext) => {
   const openKey = requireOpenKey(c);
   const input = ArticleCreateZod.parse(await c.req.json());
+  await enforceBotOpenKeyPublishQuota(c, 1);
   const article = await createArticle({ content: input.content, authorId: openKey.userid });
   return c.json(createResponse(article), 201);
 });
