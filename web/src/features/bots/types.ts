@@ -2,7 +2,6 @@ export type BotVisibility = 'public' | 'unlisted' | 'owner_only';
 export type BotStatus = 'active' | 'disabled';
 
 export const BOT_UNREAD_DIGEST_MIN_SUBSCRIBED = 5;
-export const BOT_UNREAD_DIGEST_MIN_UNREAD = 3;
 
 export interface SubscribedBotItem {
   botId: string;

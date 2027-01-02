@@ -2531,6 +2531,7 @@
     },
     "exploreStrip": {
       "unreadDigest": "未读汇总",
+      "allBotsFeed": "订阅聚合",
       "discoverBots": "发现 Bot",
       "viewProfile": "查看主页",
       "unsubscribe": "取消订阅"

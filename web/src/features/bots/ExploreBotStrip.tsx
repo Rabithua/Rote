@@ -93,22 +93,25 @@ export default function ExploreBotStrip({
                         event.stopPropagation();
                         onSelectUnreadDigest();
                       }}
-                      aria-label={t('unreadDigest')}
-                      className={cn(
-                        'relative flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-all',
-                        isDigestActive
-                          ? 'border-theme/40 bg-theme/10 text-theme ring-theme ring-offset-background opacity-100 ring-2 ring-offset-1'
-                          : 'border-border bg-secondary text-foreground opacity-75 hover:opacity-100'
-                      )}
+                      aria-label={hasAnyUnread ? t('unreadDigest') : t('allBotsFeed')}
+                      aria-pressed={isDigestActive}
+                      className="group relative flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full"
                     >
-                      <Rss className="size-3.5" />
+                      <span
+                        className={cn(
+                          'bg-foreground text-background flex size-7 items-center justify-center rounded-full transition-opacity duration-200',
+                          isDigestActive ? 'opacity-100' : 'opacity-45 group-hover:opacity-85'
+                        )}
+                      >
+                        <Rss className="size-3.5" />
+                      </span>
                       {hasAnyUnread && (
                         <span className="bg-destructive ring-background absolute top-0 right-0 size-2 rounded-full ring-[1.5px]" />
                       )}
                     </button>
                   </TooltipTrigger>
                   <TooltipContent side="bottom" sideOffset={4}>
-                    {t('unreadDigest')}
+                    {hasAnyUnread ? t('unreadDigest') : t('allBotsFeed')}
                   </TooltipContent>
                 </Tooltip>
               )}
@@ -148,14 +151,16 @@ export default function ExploreBotStrip({
                               setMenuBotId(bot.botId);
                             }}
                             aria-label={displayName}
-                            className={cn(
-                              'relative flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition-all',
-                              isSelected
-                                ? 'ring-theme ring-offset-background opacity-100 ring-2 ring-offset-1'
-                                : 'opacity-70 hover:opacity-100'
-                            )}
+                            aria-pressed={isSelected}
+                            className="group relative flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full"
                           >
-                            <UserAvatar avatar={bot.avatar} className="size-7 border" />
+                            <UserAvatar
+                              avatar={bot.avatar}
+                              className={cn(
+                                'size-7 transition-opacity duration-200',
+                                isSelected ? 'opacity-100' : 'opacity-45 group-hover:opacity-85'
+                              )}
+                            />
                             {bot.hasUnread && (
                               <span className="bg-destructive ring-background absolute top-0 right-0 size-2 rounded-full ring-[1.5px]" />
                             )}

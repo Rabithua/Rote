@@ -15,7 +15,6 @@ import {
 import { isBotMockEnabled } from '@/features/bots/devMock';
 import {
   BOT_UNREAD_DIGEST_MIN_SUBSCRIBED,
-  BOT_UNREAD_DIGEST_MIN_UNREAD,
   type ExploreFeedSource,
   type SubscribedBotItem,
   type SubscribedBotsResponse,
@@ -96,7 +95,6 @@ function ExplorePage() {
   const [activeSource, setActiveSource] = useState<ExploreFeedSource>({ kind: 'explore' });
   const [discoverOpen, setDiscoverOpen] = useState(false);
   const [sessionOrderIds, setSessionOrderIds] = useState<string[]>([]);
-  const [unreadDigestLocked, setUnreadDigestLocked] = useState(false);
 
   const { data: subscriptionsData, mutate: mutateSubscriptions } = useSWR<SubscribedBotsResponse>(
     isAuthenticated ? ['/bots/subscriptions', profile?.id] : null,
@@ -120,11 +118,10 @@ function ExplorePage() {
     });
   }, [subscriptionsData]);
 
-  // Reset source if signed out or active bot was removed
+  // Reset source if signed out, active bot was removed, or subscriptions dropped below aggregate threshold
   useEffect(() => {
     if (!isAuthenticated) {
       setActiveSource({ kind: 'explore' });
-      setUnreadDigestLocked(false);
       setSessionOrderIds([]);
       return;
     }
@@ -132,6 +129,13 @@ function ExplorePage() {
       activeSource.kind === 'bot' &&
       subscriptionsData &&
       !subscriptionsData.items.some((item) => item.botId === activeSource.botId)
+    ) {
+      setActiveSource({ kind: 'explore' });
+    }
+    if (
+      activeSource.kind === 'unread_digest' &&
+      subscriptionsData &&
+      subscriptionsData.items.length < BOT_UNREAD_DIGEST_MIN_SUBSCRIBED
     ) {
       setActiveSource({ kind: 'explore' });
     }
@@ -149,10 +153,8 @@ function ExplorePage() {
   }, [subscriptionsData, sessionOrderIds]);
 
   const unreadBots = useMemo(() => orderedBots.filter((item) => item.hasUnread), [orderedBots]);
-  const meetsDigestThreshold =
-    orderedBots.length >= BOT_UNREAD_DIGEST_MIN_SUBSCRIBED &&
-    unreadBots.length >= BOT_UNREAD_DIGEST_MIN_UNREAD;
-  const showUnreadDigest = isAuthenticated && (meetsDigestThreshold || unreadDigestLocked);
+  const showUnreadDigest =
+    isAuthenticated && orderedBots.length >= BOT_UNREAD_DIGEST_MIN_SUBSCRIBED;
 
   const getFeedParams = useCallback(
     (pageIndex: number, _previousPageData: Rotes | null): ApiGetRotesParams | null => {
@@ -207,9 +209,6 @@ function ExplorePage() {
     if (isLoading || isValidating) {
       return;
     }
-    if (activeSource.kind !== 'unread_digest') {
-      setUnreadDigestLocked(false);
-    }
     await mutate();
     if (isAuthenticated) {
       const fresh = await mutateSubscriptions();
@@ -224,7 +223,6 @@ function ExplorePage() {
       scrollToTop();
       return;
     }
-    setUnreadDigestLocked(false);
     setActiveSource({ kind: 'explore' });
   };
 
@@ -233,7 +231,6 @@ function ExplorePage() {
       scrollToTop();
       return;
     }
-    setUnreadDigestLocked(false);
     setActiveSource({ kind: 'bot', botId: bot.botId, username: bot.username });
 
     if (bot.hasUnread) {
@@ -263,12 +260,12 @@ function ExplorePage() {
       scrollToTop();
       return;
     }
-    const targetIds = unreadBots.map((item) => item.botId);
-    setUnreadDigestLocked(true);
-    setActiveSource({ kind: 'unread_digest', lockedBotIds: targetIds });
+    const unreadIds = unreadBots.map((item) => item.botId);
+    const lockedBotIds = unreadIds.length > 0 ? unreadIds : orderedBots.map((item) => item.botId);
+    setActiveSource({ kind: 'unread_digest', lockedBotIds });
 
-    if (targetIds.length > 0) {
-      const targetSet = new Set(targetIds);
+    if (unreadIds.length > 0) {
+      const targetSet = new Set(unreadIds);
       void mutateSubscriptions(
         (current) => {
           if (!current) return current;
@@ -285,7 +282,7 @@ function ExplorePage() {
         },
         { revalidate: false }
       );
-      void markBotsAsReadBatch(targetIds).catch(() => undefined);
+      void markBotsAsReadBatch(unreadIds).catch(() => undefined);
     }
   };
 

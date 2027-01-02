@@ -2531,6 +2531,7 @@
     },
     "exploreStrip": {
       "unreadDigest": "Unread digest",
+      "allBotsFeed": "All subscribed Bots",
       "discoverBots": "Discover Bots",
       "viewProfile": "View profile",
       "unsubscribe": "Unsubscribe"

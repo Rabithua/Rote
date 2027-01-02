@@ -2531,6 +2531,7 @@
     },
     "exploreStrip": {
       "unreadDigest": "未読まとめ",
+      "allBotsFeed": "購読中の Bot",
       "discoverBots": "Bot を探す",
       "viewProfile": "プロフィールを見る",
       "unsubscribe": "購読解除"

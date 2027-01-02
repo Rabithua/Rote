@@ -19,9 +19,9 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
 const SCENARIOS: Array<{ value: Exclude<BotMockScenario, 'off'>; label: string }> = [
-  { value: 'digest', label: '7 订 · 4 未读（未读汇总）' },
-  { value: 'few', label: '4 订 · 3 未读' },
-  { value: 'allRead', label: '7 订 · 全已读' },
+  { value: 'digest', label: '7 订 · 4 未读（常驻聚合）' },
+  { value: 'few', label: '4 订 · 3 未读（无聚合）' },
+  { value: 'allRead', label: '7 订 · 全已读（常驻聚合）' },
   { value: 'empty', label: '0 订（仅 +）' },
   { value: 'free', label: '非 Pro（配额 0）' },
 ];

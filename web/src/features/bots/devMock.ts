@@ -523,10 +523,15 @@ export function mockFetchDiscoverableBots(forcedScenario?: BotMockScenario): Dis
 
 export function mockFetchUnreadDigestRotes(botIds?: string[]): Rote[] {
   const state = ensureState();
+  const unreadTargets = state.bots.filter(
+    (b) => state.subscribedIds.has(b.botId) && state.unreadIds.has(b.botId)
+  );
   const targets =
     botIds && botIds.length > 0
       ? state.bots.filter((b) => botIds.includes(b.botId))
-      : state.bots.filter((b) => state.subscribedIds.has(b.botId) && state.unreadIds.has(b.botId));
+      : unreadTargets.length > 0
+        ? unreadTargets
+        : state.bots.filter((b) => state.subscribedIds.has(b.botId));
   return targets
     .flatMap((b) => botSeedToRotes(b))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
