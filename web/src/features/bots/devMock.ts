@@ -627,6 +627,7 @@ export function getMockSiteStatusResponse() {
       notification: { vapidPublicKey: null },
       storage: { r2Configured: false, urlPrefix: '' },
       ui: { allowRegistration: true, allowUploadFile: true, maxVideoUploadSizeMB: 50 },
+      bots: { enabled: true },
       frontendConfig: {
         preReactions: ['👍', '❤️', '🎉', '👀'],
         anonymousPreReactions: ['👍', '❤️'],
