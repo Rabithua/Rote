@@ -40,6 +40,11 @@ export async function oneUser(id: string) {
 }
 
 // 获取安全的用户对象（排除敏感信息），用于注入到 req.user
+function isMissingColumnError(error: unknown): boolean {
+  const err = error as { code?: string; cause?: { code?: string } } | null;
+  return err?.code === '42703' || err?.cause?.code === '42703';
+}
+
 export async function getSafeUser(id: string) {
   try {
     const [user] = await db
@@ -73,6 +78,39 @@ export async function getSafeUser(id: string) {
         }
       : null;
   } catch (error) {
+    // Support legacy pre-0049 databases during staged migration tests before account_type exists.
+    if (isMissingColumnError(error)) {
+      const [legacyUser] = await db
+        .select({
+          id: users.id,
+          certified: users.emailVerified,
+          emailVerified: users.emailVerified,
+          email: users.email,
+          username: users.username,
+          nickname: users.nickname,
+          description: users.description,
+          avatar: users.avatar,
+          cover: users.cover,
+          role: users.role,
+          createdAt: users.createdAt,
+          updatedAt: users.updatedAt,
+        })
+        .from(users)
+        .where(eq(users.id, id))
+        .limit(1);
+      return legacyUser
+        ? {
+            ...legacyUser,
+            accountType: 'human' as const,
+            passwordhash: null,
+            salt: null,
+            phoneMasked: null,
+            phoneVerifiedAt: null,
+            phoneVerifyMethod: null,
+            phoneHash: null,
+          }
+        : null;
+    }
     throw new DatabaseError(`Failed to get safe user by id: ${id}`, error);
   }
 }
