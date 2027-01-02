@@ -14,7 +14,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { Info, Loader } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import BotAvatarPicker from './BotAvatarPicker';
-import BotVisibilitySelector from './BotVisibilitySelector';
+import BotVisibilitySelector, { getBotVisibilityOption } from './BotVisibilitySelector';
 import type { BotVisibility } from './types';
 
 export interface CreateBotFormState {
@@ -128,10 +128,13 @@ export default function CreateBotDialog({
               </Tooltip>
             </div>
             <BotVisibilitySelector
-              compact
+              className="w-full"
               value={form.visibility}
               onChange={(visibility) => onFormChange((prev) => ({ ...prev, visibility }))}
             />
+            <p className="text-muted-foreground text-xs">
+              {t(getBotVisibilityOption(form.visibility).descKey)}
+            </p>
           </div>
         </div>
 

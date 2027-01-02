@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { KeyedMutator } from 'swr';
 import BotAvatarPicker from './BotAvatarPicker';
-import BotVisibilitySelector from './BotVisibilitySelector';
+import BotVisibilitySelector, { getBotVisibilityOption } from './BotVisibilitySelector';
 import type { BotVisibility, ManagedBotItem } from './types';
 
 export interface BotEditFormState {
@@ -155,38 +155,44 @@ export default function BotDetailView({
         </div>
       </div>
 
-      {/* Section 2: Visibility & Explore Isolation */}
-      <div className="space-y-4 p-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="text-base font-semibold">{t('visibilityHeading')}</div>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="text-muted-foreground hover:text-foreground size-8 cursor-pointer"
-                onClick={onOpenVisibilityTip}
-                aria-label={t('visibilityTipLabel')}
-              >
-                <Info className="size-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent sideOffset={4}>{t('visibilityTipLabel')}</TooltipContent>
-          </Tooltip>
+      {/* Section 2: Visibility & Explore Isolation (matches ProfilePreferencesSection) */}
+      <div className="space-y-6 p-4">
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center gap-1">
+              <div className="text-base font-semibold">{t('visibilityHeading')}</div>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="text-muted-foreground hover:text-foreground size-6 cursor-pointer"
+                    onClick={onOpenVisibilityTip}
+                    aria-label={t('visibilityTipLabel')}
+                  >
+                    <Info className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent sideOffset={4}>{t('visibilityTipLabel')}</TooltipContent>
+              </Tooltip>
+            </div>
+            <p className="text-muted-foreground text-sm">
+              {t(getBotVisibilityOption(bot.visibility).descKey)}
+            </p>
+          </div>
+          <BotVisibilitySelector
+            value={bot.visibility}
+            disabled={busyAction !== null}
+            onChange={(visibility) => void onChangeVisibility(visibility)}
+          />
         </div>
 
-        <BotVisibilitySelector
-          value={bot.visibility}
-          disabled={busyAction !== null}
-          onChange={(visibility) => void onChangeVisibility(visibility)}
-        />
-
         {/* Mirrors ProfilePreferencesSection's allowExplore row, locked off for Bots */}
-        <div className="flex items-center justify-between gap-4 pt-1">
+        <div className="flex items-center justify-between gap-4">
           <div className="min-w-0 space-y-1">
-            <div className="text-sm font-medium">{t('allowExploreLockedTitle')}</div>
-            <p className="text-muted-foreground text-xs">{t('allowExploreLockedDesc')}</p>
+            <div className="text-base font-semibold">{t('allowExploreLockedTitle')}</div>
+            <p className="text-muted-foreground text-sm">{t('allowExploreLockedDesc')}</p>
           </div>
           <Switch aria-label={t('allowExploreLockedTitle')} checked={false} disabled />
         </div>
