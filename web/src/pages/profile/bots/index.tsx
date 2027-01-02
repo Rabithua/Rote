@@ -139,7 +139,7 @@ export default function MyBotsPage() {
 
   const triggerAvatarPicker = (target: 'create' | 'edit') => {
     if (!canUpload) {
-      toast.info(tProfile('uploadNotSupported') || 'Storage upload is not configured');
+      toast.info(t('uploadNotSupported'));
       return;
     }
     setAvatarCropTarget(target);
@@ -170,7 +170,7 @@ export default function MyBotsPage() {
           await updateManagedBot(selectedBot.botId, { avatar: dataUrl });
           setEditForm((prev) => ({ ...prev, avatar: dataUrl, avatarAttachmentId: null }));
           await mutateOwned();
-          toast.success(t('saved'));
+          toast.success(t('saveSuccess'));
         }
       } else {
         const attachment = await uploadAvatar(croppedBlob, {
@@ -186,7 +186,7 @@ export default function MyBotsPage() {
           });
           setEditForm((prev) => ({ ...prev, avatar: url, avatarAttachmentId: attachment.id }));
           await mutateOwned();
-          toast.success(t('saved'));
+          toast.success(t('saveSuccess'));
         }
       }
       setAvatarFile(null);
@@ -253,7 +253,7 @@ export default function MyBotsPage() {
         ...(editForm.avatarAttachmentId ? { avatarAttachmentId: editForm.avatarAttachmentId } : {}),
       });
       await mutateOwned();
-      toast.success(t('saved'));
+      toast.success(t('saveSuccess'));
     } catch (error) {
       toast.error(getErrorMessage(error) || t('actionFailed'));
     } finally {
@@ -267,7 +267,7 @@ export default function MyBotsPage() {
     try {
       await updateManagedBot(selectedBot.botId, { visibility });
       await mutateOwned();
-      toast.success(t('saved'));
+      toast.success(t('saveSuccess'));
     } catch (error) {
       toast.error(getErrorMessage(error) || t('actionFailed'));
     } finally {
@@ -390,7 +390,7 @@ export default function MyBotsPage() {
             <Button variant="ghost" size="sm" asChild className="ml-auto shrink-0">
               <Link to={`/${selectedBot.username}`}>
                 <ExternalLink className="size-4" />
-                {t('openProfile')}
+                {t('openHomepage')}
               </Link>
             </Button>
           </NavBar>
@@ -402,7 +402,7 @@ export default function MyBotsPage() {
                 type="button"
                 onClick={() => triggerAvatarPicker('edit')}
                 className="group relative shrink-0 cursor-pointer rounded-full"
-                title={tProfile('changeAvatar') || 'Change avatar'}
+                title={t('changeAvatar')}
               >
                 <UserAvatar
                   avatar={editForm.avatar || selectedBot.avatar}
@@ -474,7 +474,7 @@ export default function MyBotsPage() {
               <button
                 type="button"
                 onClick={() => setVisibilityTipOpen(true)}
-                aria-label={t('visibilityTipButton')}
+                aria-label={t('visibilityTipLabel')}
                 className="text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center gap-1 text-xs"
               >
                 <Info className="size-4" />
@@ -505,7 +505,7 @@ export default function MyBotsPage() {
             </div>
 
             <div className="bg-muted text-muted-foreground rounded-md p-3 text-sm">
-              {t('exploreLockedDesc')}
+              {t('allowExploreLockedDesc')}
             </div>
           </div>
 
@@ -515,7 +515,7 @@ export default function MyBotsPage() {
               <div>
                 <div className="flex items-center gap-1.5 text-base font-semibold">
                   <KeyRound className="size-4" />
-                  {t('openKeysHeading')}
+                  {t('openKeysTitle')}
                 </div>
                 <p className="text-muted-foreground text-sm">{t('storageOwnerHint')}</p>
               </div>
@@ -538,9 +538,7 @@ export default function MyBotsPage() {
             {openKeysLoading ? (
               <LoadingPlaceholder className="py-8" size={5} />
             ) : !openKeys || openKeys.length === 0 ? (
-              <div className="text-muted-foreground p-6 text-center text-sm">
-                {t('emptyOpenKeys')}
-              </div>
+              <div className="text-muted-foreground p-6 text-center text-sm">{t('noOpenKeys')}</div>
             ) : (
               <div className="divide-y">
                 {openKeys.map((key) => (
@@ -694,7 +692,7 @@ export default function MyBotsPage() {
                 type="button"
                 onClick={() => triggerAvatarPicker('create')}
                 className="group relative cursor-pointer rounded-full"
-                title={tProfile('changeAvatar') || 'Upload avatar'}
+                title={t('changeAvatar')}
               >
                 <UserAvatar
                   avatar={createForm.avatar || undefined}
@@ -814,7 +812,7 @@ export default function MyBotsPage() {
               onClick={() => void handleConfirmDelete()}
             >
               {busyAction === 'delete' && <Loader2 className="mr-1.5 size-3.5 animate-spin" />}
-              {t('deleteConfirmAction')}
+              {t('deleteBot')}
             </Button>
           </DialogFooter>
         </DialogContent>

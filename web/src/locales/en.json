@@ -2622,6 +2622,10 @@
       "openKeyDeleted": "OpenKey deleted",
       "copied": "Copied to clipboard",
       "copyFailed": "Failed to copy",
+      "copyOpenKey": "Copy OpenKey",
+      "deleteOpenKey": "Delete OpenKey",
+      "changeAvatar": "Change avatar",
+      "uploadNotSupported": "Storage upload is not configured",
       "actionFailed": "Action failed, please try again"
     }
   }

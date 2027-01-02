@@ -2622,6 +2622,10 @@
       "openKeyDeleted": "OpenKey を削除しました",
       "copied": "コピーしました",
       "copyFailed": "コピーに失敗しました",
+      "copyOpenKey": "OpenKey をコピー",
+      "deleteOpenKey": "OpenKey を削除",
+      "changeAvatar": "アバターを変更",
+      "uploadNotSupported": "ストレージアップロードが設定されていません",
       "actionFailed": "操作に失敗しました"
     }
   }

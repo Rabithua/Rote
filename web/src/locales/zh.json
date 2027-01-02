@@ -2622,6 +2622,10 @@
       "openKeyDeleted": "已删除 OpenKey",
       "copied": "已复制到剪贴板",
       "copyFailed": "复制失败",
+      "copyOpenKey": "复制 OpenKey",
+      "deleteOpenKey": "删除 OpenKey",
+      "changeAvatar": "更换头像",
+      "uploadNotSupported": "未配置存储上传功能",
       "actionFailed": "操作失败，请稍后重试"
     }
   }
