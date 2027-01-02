@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { formatTimeAgo } from '@/utils/main';
 import { X } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -94,31 +95,34 @@ export default function DiscoverBotsDialog({
                 {subscribedBots.map((bot) => {
                   const displayName = bot.nickname || bot.username;
                   return (
-                    <div
-                      key={bot.botId}
-                      className="group relative inline-flex shrink-0"
-                      title={`${displayName} (@${bot.username})`}
-                    >
-                      <Link
-                        to={`/${bot.username}`}
-                        onClick={() => onOpenChange(false)}
-                        className="block rounded-full"
-                      >
-                        <UserAvatar
-                          avatar={bot.avatar}
-                          className="size-9 rounded-full border transition-opacity group-hover:opacity-90"
-                        />
-                      </Link>
-                      <button
-                        type="button"
-                        disabled={pendingBotId === bot.botId}
-                        onClick={() => void handleToggleSubscription(bot.botId, true)}
-                        aria-label={t('unsubscribeBot', { name: displayName })}
-                        className="bg-background text-muted-foreground hover:bg-destructive hover:text-destructive-foreground absolute -top-1 -right-1 flex size-4 cursor-pointer items-center justify-center rounded-full border shadow-xs transition-colors outline-none"
-                      >
-                        <X className="size-2.5" />
-                      </button>
-                    </div>
+                    <Tooltip key={bot.botId}>
+                      <TooltipTrigger asChild>
+                        <div className="group relative inline-flex shrink-0">
+                          <Link
+                            to={`/${bot.username}`}
+                            onClick={() => onOpenChange(false)}
+                            className="block rounded-full"
+                          >
+                            <UserAvatar
+                              avatar={bot.avatar}
+                              className="size-9 rounded-full border transition-opacity group-hover:opacity-90"
+                            />
+                          </Link>
+                          <button
+                            type="button"
+                            disabled={pendingBotId === bot.botId}
+                            onClick={() => void handleToggleSubscription(bot.botId, true)}
+                            aria-label={t('unsubscribeBot', { name: displayName })}
+                            className="bg-background text-muted-foreground hover:border-foreground/30 hover:bg-foreground hover:text-background absolute -top-1 -right-1 flex size-4 cursor-pointer items-center justify-center rounded-full border shadow-xs transition-colors outline-none"
+                          >
+                            <X className="size-2.5" />
+                          </button>
+                        </div>
+                      </TooltipTrigger>
+                      <TooltipContent side="bottom" className="text-xs">
+                        {displayName} (@{bot.username})
+                      </TooltipContent>
+                    </Tooltip>
                   );
                 })}
               </div>

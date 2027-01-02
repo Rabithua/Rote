@@ -5,8 +5,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { ExternalLink, Globe2, Plus, Rss, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import type { ExploreFeedSource, SubscribedBotItem } from './types';
@@ -40,6 +42,7 @@ export default function ExploreBotStrip({
 }: ExploreBotStripProps) {
   const { t } = useTranslation('translation', { keyPrefix: 'bots.exploreStrip' });
   const navigate = useNavigate();
+  const [menuBotId, setMenuBotId] = useState<string | null>(null);
 
   const isExploreActive = activeSource.kind === 'explore';
   const isDigestActive = activeSource.kind === 'unread_digest';
@@ -81,59 +84,85 @@ export default function ExploreBotStrip({
           <div className="relative flex max-w-full min-w-0 items-center overflow-hidden">
             <div className="noScrollBar flex items-center gap-2 overflow-x-auto px-1 py-0.5 pr-4">
               {showUnreadDigest && (
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onSelectUnreadDigest();
-                  }}
-                  aria-label={t('unreadDigest')}
-                  title={t('unreadDigest')}
-                  className={cn(
-                    'relative flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-all',
-                    isDigestActive
-                      ? 'border-theme bg-theme text-primary-foreground opacity-100'
-                      : 'border-border bg-secondary text-foreground opacity-75 hover:opacity-100'
-                  )}
-                >
-                  <Rss className="size-3.5" />
-                  {hasAnyUnread && (
-                    <span className="bg-destructive ring-background absolute top-0 right-0 size-2 rounded-full ring-[1.5px]" />
-                  )}
-                </button>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onSelectUnreadDigest();
+                      }}
+                      aria-label={t('unreadDigest')}
+                      className={cn(
+                        'relative flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-all',
+                        isDigestActive
+                          ? 'border-theme bg-theme text-primary-foreground opacity-100'
+                          : 'border-border bg-secondary text-foreground opacity-75 hover:opacity-100'
+                      )}
+                    >
+                      <Rss className="size-3.5" />
+                      {hasAnyUnread && (
+                        <span className="bg-destructive ring-background absolute top-0 right-0 size-2 rounded-full ring-[1.5px]" />
+                      )}
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom" className="text-xs">
+                    {t('unreadDigest')}
+                  </TooltipContent>
+                </Tooltip>
               )}
 
               {orderedBots.map((bot) => {
                 const isSelected = activeSource.kind === 'bot' && activeSource.botId === bot.botId;
                 const displayName = bot.nickname || bot.username;
                 return (
-                  <DropdownMenu key={bot.botId}>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onSelectBot(bot);
-                        }}
-                        onContextMenu={(event) => {
-                          event.preventDefault();
-                          event.stopPropagation();
-                        }}
-                        aria-label={displayName}
-                        title={`${displayName} (@${bot.username})`}
-                        className={cn(
-                          'relative flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition-all',
-                          isSelected
-                            ? 'ring-theme ring-offset-background opacity-100 ring-2 ring-offset-1'
-                            : 'opacity-70 hover:opacity-100'
-                        )}
-                      >
-                        <UserAvatar avatar={bot.avatar} className="size-7 rounded-full border" />
-                        {bot.hasUnread && (
-                          <span className="bg-destructive ring-background absolute top-0 right-0 size-2 rounded-full ring-[1.5px]" />
-                        )}
-                      </button>
-                    </DropdownMenuTrigger>
+                  <DropdownMenu
+                    key={bot.botId}
+                    open={menuBotId === bot.botId}
+                    onOpenChange={(open) => {
+                      if (!open && menuBotId === bot.botId) setMenuBotId(null);
+                    }}
+                  >
+                    <div className="relative inline-flex shrink-0">
+                      <DropdownMenuTrigger asChild>
+                        <span aria-hidden className="pointer-events-none absolute inset-0" />
+                      </DropdownMenuTrigger>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setMenuBotId(null);
+                              onSelectBot(bot);
+                            }}
+                            onContextMenu={(event) => {
+                              event.preventDefault();
+                              event.stopPropagation();
+                              setMenuBotId(bot.botId);
+                            }}
+                            aria-label={displayName}
+                            className={cn(
+                              'relative flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition-all',
+                              isSelected
+                                ? 'ring-theme ring-offset-background opacity-100 ring-2 ring-offset-1'
+                                : 'opacity-70 hover:opacity-100'
+                            )}
+                          >
+                            <UserAvatar
+                              avatar={bot.avatar}
+                              className="size-7 rounded-full border"
+                            />
+                            {bot.hasUnread && (
+                              <span className="bg-destructive ring-background absolute top-0 right-0 size-2 rounded-full ring-[1.5px]" />
+                            )}
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent side="bottom" className="text-xs">
+                          {displayName} (@{bot.username})
+                        </TooltipContent>
+                      </Tooltip>
+                    </div>
                     <DropdownMenuContent align="start" onClick={(event) => event.stopPropagation()}>
                       <DropdownMenuItem onClick={() => navigate(`/${bot.username}`)}>
                         <ExternalLink className="mr-2 size-4" />
@@ -156,18 +185,24 @@ export default function ExploreBotStrip({
         )}
 
         {/* Circular '+' right behind the avatars */}
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            onOpenDiscover();
-          }}
-          aria-label={t('discoverBots')}
-          title={t('discoverBots')}
-          className="border-border bg-secondary/70 text-muted-foreground hover:bg-secondary hover:text-foreground flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors"
-        >
-          <Plus className="size-4" />
-        </button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpenDiscover();
+              }}
+              aria-label={t('discoverBots')}
+              className="border-border bg-secondary/70 text-muted-foreground hover:bg-secondary hover:text-foreground flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors"
+            >
+              <Plus className="size-4" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="text-xs">
+            {t('discoverBots')}
+          </TooltipContent>
+        </Tooltip>
       </div>
     </div>
   );
