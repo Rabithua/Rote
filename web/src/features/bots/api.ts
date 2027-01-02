@@ -95,6 +95,7 @@ export async function updateManagedBot(
     nickname?: string | null;
     description?: string | null;
     avatar?: string | null;
+    avatarAttachmentId?: string | null;
     cover?: string | null;
     visibility?: BotVisibility;
     status?: BotStatus;

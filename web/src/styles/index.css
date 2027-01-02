@@ -149,6 +149,12 @@ html {
   body {
     @apply bg-background text-foreground;
   }
+
+  /* html already reserves scrollbar-gutter: stable; prevent Radix RemoveScroll from double-shifting width */
+  body[data-scroll-locked] {
+    margin-right: 0 !important;
+    padding-right: 0 !important;
+  }
 }
 
 @media print {

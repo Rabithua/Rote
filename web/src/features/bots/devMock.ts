@@ -657,6 +657,7 @@ export function mockCreateManagedBot(payload: {
   username: string;
   nickname: string;
   description?: string | null;
+  avatar?: string | null;
   visibility?: BotVisibility;
 }): { bot: ManagedBotItem; openKey: OpenKey } {
   const state = ensureState();
@@ -666,7 +667,7 @@ export function mockCreateManagedBot(payload: {
     botId,
     username: payload.username,
     nickname: payload.nickname,
-    avatar: makeAvatarSvg(label, '#07c160'),
+    avatar: payload.avatar || makeAvatarSvg(label, '#07c160'),
     description: payload.description ?? '',
     official: false,
     visibility: payload.visibility ?? 'public',
@@ -715,6 +716,8 @@ export function mockUpdateManagedBot(
     username?: string;
     nickname?: string | null;
     description?: string | null;
+    avatar?: string | null;
+    avatarAttachmentId?: string | null;
     visibility?: BotVisibility;
     status?: BotStatus;
     official?: boolean;
@@ -727,6 +730,10 @@ export function mockUpdateManagedBot(
   if (payload.username !== undefined) bot.username = payload.username;
   if (payload.nickname !== undefined && payload.nickname !== null) bot.nickname = payload.nickname;
   if (payload.description !== undefined) bot.description = payload.description ?? '';
+  if (payload.avatar !== undefined) {
+    bot.avatar =
+      payload.avatar || makeAvatarSvg((bot.nickname || bot.username).slice(0, 1), '#07c160');
+  }
   if (payload.visibility !== undefined) bot.visibility = payload.visibility;
   if (payload.status !== undefined) bot.status = payload.status;
   if (payload.official !== undefined) bot.official = payload.official;
