@@ -46,19 +46,10 @@ export default function DiscoverBotsDialog({
     [subscribedBots]
   );
 
-  // Prioritize unsubscribed bots first, preserving server ordering within each group.
-  const sortedPublicBots = useMemo(() => {
+  // Only show unsubscribed public bots in the directory list below.
+  const unsubscribedPublicBots = useMemo(() => {
     if (!publicBots) return [];
-    const unsubscribed: DiscoverableBotItem[] = [];
-    const subscribed: DiscoverableBotItem[] = [];
-    for (const bot of publicBots) {
-      if (subscribedIdSet.has(bot.botId) || bot.viewerHasSubscribed) {
-        subscribed.push(bot);
-      } else {
-        unsubscribed.push(bot);
-      }
-    }
-    return [...unsubscribed, ...subscribed];
+    return publicBots.filter((bot) => !subscribedIdSet.has(bot.botId) && !bot.viewerHasSubscribed);
   }, [publicBots, subscribedIdSet]);
 
   const handleToggleSubscription = async (botId: string, currentlySubscribed: boolean) => {
@@ -90,7 +81,7 @@ export default function DiscoverBotsDialog({
         </DialogHeader>
 
         <div className="flex-1 space-y-4 overflow-y-auto pr-1">
-          {/* Subscribed Bots row on top */}
+          {/* Subscribed Bots: compact avatar-only strip on top */}
           {subscribedBots.length > 0 && (
             <div className="space-y-2 border-b pb-3">
               <div className="flex items-center justify-between text-xs">
@@ -99,54 +90,59 @@ export default function DiscoverBotsDialog({
                 </span>
               </div>
 
-              <div className="flex flex-wrap gap-2">
-                {subscribedBots.map((bot) => (
-                  <span
-                    key={bot.botId}
-                    className="bg-muted/40 inline-flex items-center gap-1.5 rounded-full border py-1 pr-2 pl-1.5 text-xs"
-                  >
-                    <UserAvatar avatar={bot.avatar} className="size-5 border" />
-                    <Link
-                      to={`/${bot.username}`}
-                      onClick={() => onOpenChange(false)}
-                      className="max-w-28 truncate hover:underline"
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                {subscribedBots.map((bot) => {
+                  const displayName = bot.nickname || bot.username;
+                  return (
+                    <div
+                      key={bot.botId}
+                      className="group relative inline-flex shrink-0"
+                      title={`${displayName} (@${bot.username})`}
                     >
-                      {bot.nickname || bot.username}
-                    </Link>
-                    <button
-                      type="button"
-                      disabled={pendingBotId === bot.botId}
-                      onClick={() => void handleToggleSubscription(bot.botId, true)}
-                      aria-label={t('unsubscribeBot', { name: bot.nickname || bot.username })}
-                      className="text-muted-foreground hover:text-destructive cursor-pointer rounded-full transition-colors outline-none focus-visible:ring-1"
-                    >
-                      <X className="size-3.5" />
-                    </button>
-                  </span>
-                ))}
+                      <Link
+                        to={`/${bot.username}`}
+                        onClick={() => onOpenChange(false)}
+                        className="block rounded-full"
+                      >
+                        <UserAvatar
+                          avatar={bot.avatar}
+                          className="size-9 rounded-full border transition-opacity group-hover:opacity-90"
+                        />
+                      </Link>
+                      <button
+                        type="button"
+                        disabled={pendingBotId === bot.botId}
+                        onClick={() => void handleToggleSubscription(bot.botId, true)}
+                        aria-label={t('unsubscribeBot', { name: displayName })}
+                        className="bg-background text-muted-foreground hover:bg-destructive hover:text-destructive-foreground absolute -top-1 -right-1 flex size-4 cursor-pointer items-center justify-center rounded-full border shadow-xs transition-colors outline-none"
+                      >
+                        <X className="size-2.5" />
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
 
-          {/* Public Bots Directory (unsubscribed first) */}
+          {/* Public Bots Directory: unsubscribed bots only */}
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold">{t('directoryHeading')}</span>
               <span className="text-muted-foreground">
-                {t('count', { count: sortedPublicBots.length })}
+                {t('count', { count: unsubscribedPublicBots.length })}
               </span>
             </div>
 
             {isLoading ? (
               <LoadingPlaceholder className="py-8" size={5} />
-            ) : sortedPublicBots.length === 0 ? (
+            ) : unsubscribedPublicBots.length === 0 ? (
               <div className="text-muted-foreground rounded-lg border border-dashed p-6 text-center text-xs">
                 {t('emptyDirectory')}
               </div>
             ) : (
               <div className="space-y-2">
-                {sortedPublicBots.map((bot) => {
-                  const isSubscribed = subscribedIdSet.has(bot.botId) || bot.viewerHasSubscribed;
+                {unsubscribedPublicBots.map((bot) => {
                   const isBusy = pendingBotId === bot.botId;
                   return (
                     <div
@@ -159,7 +155,7 @@ export default function DiscoverBotsDialog({
                           onClick={() => onOpenChange(false)}
                           className="shrink-0"
                         >
-                          <UserAvatar avatar={bot.avatar} className="size-9 border" />
+                          <UserAvatar avatar={bot.avatar} className="size-9 rounded-full border" />
                         </Link>
                         <div className="min-w-0 space-y-0.5">
                           <div className="flex items-center gap-1.5">
@@ -189,12 +185,11 @@ export default function DiscoverBotsDialog({
                       <Button
                         type="button"
                         size="sm"
-                        variant={isSubscribed ? 'secondary' : 'default'}
                         disabled={isBusy}
-                        onClick={() => void handleToggleSubscription(bot.botId, isSubscribed)}
+                        onClick={() => void handleToggleSubscription(bot.botId, false)}
                         className="shrink-0"
                       >
-                        {isSubscribed ? t('subscribed') : t('subscribe')}
+                        {t('subscribe')}
                       </Button>
                     </div>
                   );
