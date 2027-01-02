@@ -1,3 +1,4 @@
+import { BotIcon } from '@/components/icons/BotIcon';
 import { VerifiedIcon } from '@/components/icons/Verified';
 import { RelatedNotesBlock } from '@/components/ai/RelatedNotesBlock';
 import { viewerAwareCacheKey } from '@/features/user-blocks/viewerCacheScope';
@@ -110,8 +111,12 @@ function SingleRotePage() {
                 <div className="min-w-0 flex-1">
                   <div className="text-primary inline-flex items-center gap-1 truncate font-semibold">
                     {rote.author.nickname}
-                    {rote.author.certified && (
-                      <VerifiedIcon className="text-theme size-4 shrink-0" />
+                    {rote.author.isBot ? (
+                      <BotIcon official={rote.author.botOfficial} className="size-4 shrink-0" />
+                    ) : (
+                      rote.author.certified && (
+                        <VerifiedIcon className="text-theme size-4 shrink-0" />
+                      )
                     )}
                   </div>
                   <div className="text-info truncate text-sm">@{rote.author.username}</div>

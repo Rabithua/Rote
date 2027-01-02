@@ -1,5 +1,6 @@
 import ArticleNavBarActions from '@/components/article/ArticleNavBarActions';
 import { ArticleDeleteConfirmDialog } from '@/components/article/ArticleDeleteConfirmDialog';
+import { BotIcon } from '@/components/icons/BotIcon';
 import { VerifiedIcon } from '@/components/icons/Verified';
 import NavBar from '@/components/layout/navBar';
 import LoadingPlaceholder from '@/components/others/LoadingPlaceholder';
@@ -118,8 +119,12 @@ function ArticleDetailPage() {
                 <div className="min-w-0 flex-1">
                   <div className="text-primary inline-flex items-center gap-1 truncate font-semibold">
                     {article.author.nickname}
-                    {article.author.certified && (
-                      <VerifiedIcon className="text-theme size-4 shrink-0" />
+                    {article.author.isBot ? (
+                      <BotIcon official={article.author.botOfficial} className="size-4 shrink-0" />
+                    ) : (
+                      article.author.certified && (
+                        <VerifiedIcon className="text-theme size-4 shrink-0" />
+                      )
                     )}
                   </div>
                   <div className="text-info truncate text-sm">@{article.author.username}</div>
