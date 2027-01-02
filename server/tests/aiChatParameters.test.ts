@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { buildChatParameters, requiresStreamingChat } from '../utils/ai/chatParameters';
 import { buildChatParameters as buildBrowserChatParameters } from '../../web/src/utils/chatParameters';
 import { buildChatRequestBody } from '../utils/ai/clientShared';
-import { DEFAULT_AI_CONFIG, mergeAiConfig } from '../utils/ai/providers';
+import { AI_PROVIDER_PRESETS, DEFAULT_AI_CONFIG, mergeAiConfig } from '../utils/ai/providers';
 import { parseIncomingAiConfig } from '../embeddings/configStore';
 import { embeddingFingerprint } from '../embeddings/contract';
 
@@ -265,6 +265,23 @@ describe('default thinking and fixed reasoning effort', () => {
   ])('uses the documented wire protocol for %j', (config, expected) => {
     expect(buildChatParameters(config, 0.2)).toEqual(expected);
     expect(buildBrowserChatParameters(config, 0.2)).toEqual(expected);
+  });
+
+  it('offers AI API as a chat-only preset and sends it only standard parameters', () => {
+    const preset = AI_PROVIDER_PRESETS.find(({ id }) => id === 'aiapi-network');
+    expect(preset).toMatchObject({
+      baseUrl: 'https://api.aiapi.network/v1',
+      capabilities: ['chat'],
+      embeddingModels: [],
+      requiresApiKey: true,
+    });
+    const provider = { providerId: preset!.id, baseUrl: preset!.baseUrl };
+    expect(buildChatParameters({ ...provider, model: 'glm-5.3-flash' }, 0.2)).toEqual({
+      temperature: 0.2,
+    });
+    expect(buildChatParameters({ ...provider, model: 'gpt-6.1-terra' }, 0.2)).toEqual({
+      reasoning_effort: 'high',
+    });
   });
 
   it('uses streaming for enabled DashScope models, including synchronous API calls', () => {

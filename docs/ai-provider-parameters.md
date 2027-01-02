@@ -19,6 +19,7 @@
 | llama.cpp：已识别的本地思考系列 | `chat_template_kwargs: {enable_thinking: true}`；GPT-OSS 同时传顶层和模板 `reasoning_effort: "high"` | 思考依赖所加载模型的 chat template；GPT-OSS 模板读取强度。不能据此推断任意 GGUF 支持同样控制。[Server README](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) |
 | LM Studio | 保留采样参数与模型/引擎默认思考行为 | 当前 Chat Completions 参考没有承诺上述思考扩展字段，不强行发送，也不承诺强度已设为 high。[Chat Completions](https://lmstudio.ai/docs/developer/openai-compat/chat-completions) |
 | Volcengine Ark / Tencent Hunyuan | 当前预设保留原调用参数 | 模型或部署 ID 的能力不同；腾讯原生 API 的 `EnableThinking` 不能直接当作兼容接口字段。暂不跨模型新增字段。[Ark 模型列表](https://docs.volcengine.com/docs/ark/model-list?lang=en)、[Hunyuan 兼容 API](https://cloud.tencent.com/document/product/1729/111007) |
+| AI API（aiapi.network） | OpenAI 思考系列：`reasoning_effort: "high"`，省略 `temperature`；其他模型只发送 `temperature` | 聚合多家模型的兼容端点，不发送原生厂商的思考字段。预设只用于聊天，不含 embedding。[文档](https://docs.aiapi.network/quickstart) |
 
 ## 协议识别与未知配置
 

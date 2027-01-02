@@ -127,6 +127,16 @@ export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
     requiresApiKey: true,
   },
   {
+    id: 'aiapi-network',
+    name: 'AI API (aiapi.network)',
+    apiFormat: 'openai_compatible',
+    baseUrl: 'https://api.aiapi.network/v1',
+    capabilities: ['chat'],
+    chatModels: ['glm-5.3-flash', 'gpt-6.1-terra'],
+    embeddingModels: [],
+    requiresApiKey: true,
+  },
+  {
     id: 'custom',
     name: 'Custom OpenAI-compatible',
     apiFormat: 'openai_compatible',
