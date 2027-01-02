@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -14,6 +15,13 @@ interface BotVisibilityTipDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
+const VISIBILITY_TIP_ITEMS = [
+  { titleKey: 'exploreTitle', descKey: 'exploreDesc' },
+  { titleKey: 'publicTitle', descKey: 'publicDesc' },
+  { titleKey: 'unlistedTitle', descKey: 'unlistedDesc' },
+  { titleKey: 'ownerOnlyTitle', descKey: 'ownerOnlyDesc' },
+] as const;
+
 export default function BotVisibilityTipDialog({
   open,
   onOpenChange,
@@ -22,31 +30,22 @@ export default function BotVisibilityTipDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent closeLabel={t('confirm')} className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base">
             <Info className="size-4" />
             {t('title')}
           </DialogTitle>
+          <DialogDescription className="text-xs">{t('subtitle')}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-2.5 text-xs leading-relaxed">
-          <div className="bg-muted/40 rounded-xl border p-3">
-            <div className="mb-1 font-semibold">{t('exploreTitle')}</div>
-            <p className="text-muted-foreground">{t('exploreDesc')}</p>
-          </div>
-          <div className="bg-muted/40 rounded-xl border p-3">
-            <div className="mb-1 font-semibold">{t('publicTitle')}</div>
-            <p className="text-muted-foreground">{t('publicDesc')}</p>
-          </div>
-          <div className="bg-muted/40 rounded-xl border p-3">
-            <div className="mb-1 font-semibold">{t('unlistedTitle')}</div>
-            <p className="text-muted-foreground">{t('unlistedDesc')}</p>
-          </div>
-          <div className="bg-muted/40 rounded-xl border p-3">
-            <div className="mb-1 font-semibold">{t('ownerOnlyTitle')}</div>
-            <p className="text-muted-foreground">{t('ownerOnlyDesc')}</p>
-          </div>
+        <div className="divide-y rounded-lg border">
+          {VISIBILITY_TIP_ITEMS.map((item) => (
+            <div key={item.titleKey} className="space-y-1 p-3.5">
+              <div className="text-sm font-medium">{t(item.titleKey)}</div>
+              <p className="text-muted-foreground text-xs leading-relaxed">{t(item.descKey)}</p>
+            </div>
+          ))}
         </div>
 
         <DialogFooter>

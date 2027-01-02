@@ -1,14 +1,22 @@
+import { BotIcon } from '@/components/icons/BotIcon';
+import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   getBotMockScenario,
   resetBotMockState,
   setBotMockScenario,
   type BotMockScenario,
 } from '@/features/bots/devMock';
-import { BotIcon } from '@/components/icons/BotIcon';
 import { ChevronDown, ChevronUp, RotateCcw, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { mutate } from 'swr';
 
 const SCENARIOS: Array<{ value: Exclude<BotMockScenario, 'off'>; label: string }> = [
   { value: 'digest', label: '7 订 · 4 未读（未读汇总）' },
@@ -17,6 +25,14 @@ const SCENARIOS: Array<{ value: Exclude<BotMockScenario, 'off'>; label: string }
   { value: 'empty', label: '0 订（仅 +）' },
   { value: 'free', label: '非 Pro（配额 0）' },
 ];
+
+const QUICK_LINKS = [
+  { to: '/explore', label: '探索页' },
+  { to: '/biaobiao', label: '表表主页' },
+  { to: '/rabithua', label: '真人主页' },
+  { to: '/profile/bots', label: '我的 Bot' },
+  { to: '/profile/setting', label: '设置' },
+] as const;
 
 /**
  * Tiny DEV-only floating dock shown exclusively when ?botMock=... is active,
@@ -32,22 +48,16 @@ export default function DevBotMockDock() {
     return null;
   }
 
-  const revalidateAll = () => {
-    void mutate(() => true, undefined, { revalidate: true });
-  };
-
   const handleScenarioChange = (next: Exclude<BotMockScenario, 'off'>) => {
     setBotMockScenario(next);
     const params = new URLSearchParams(location.search);
     params.set('botMock', next);
     window.history.replaceState(null, '', `${location.pathname}?${params.toString()}`);
-    revalidateAll();
     window.location.reload();
   };
 
   const handleReset = () => {
     resetBotMockState(scenario);
-    revalidateAll();
     window.location.reload();
   };
 
@@ -61,84 +71,103 @@ export default function DevBotMockDock() {
 
   if (collapsed) {
     return (
-      <button
+      <Button
         type="button"
+        variant="outline"
+        size="sm"
         onClick={() => setCollapsed(false)}
-        className="bg-background/95 text-foreground fixed right-4 bottom-4 z-50 flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium shadow-md backdrop-blur"
+        className="bg-popover/95 text-popover-foreground fixed right-4 bottom-4 z-50 cursor-pointer shadow-md backdrop-blur"
       >
         <BotIcon official className="size-3.5" showTooltip={false} />
-        <span>Mock: {scenario}</span>
+        <span className="text-xs">Mock: {scenario}</span>
         <ChevronUp className="size-3.5" />
-      </button>
+      </Button>
     );
   }
 
   return (
-    <div className="bg-background/95 text-foreground fixed right-4 bottom-4 z-50 w-64 rounded-md border p-3 text-xs shadow-lg backdrop-blur">
-      <div className="mb-2 flex items-center justify-between gap-2">
+    <div className="bg-popover/95 text-popover-foreground fixed right-4 bottom-4 z-50 w-64 space-y-2.5 rounded-lg border p-3 text-xs shadow-lg backdrop-blur">
+      <div className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 font-semibold">
           <BotIcon official className="size-3.5" showTooltip={false} />
           DEV Bot Mock
         </span>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={handleReset}
-            title="重置未读"
-            className="hover:bg-muted cursor-pointer rounded p-1"
-          >
-            <RotateCcw className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setCollapsed(true)}
-            title="收起"
-            className="hover:bg-muted cursor-pointer rounded p-1"
-          >
-            <ChevronDown className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={handleDisable}
-            title="关闭 Mock"
-            className="hover:bg-muted text-destructive cursor-pointer rounded p-1"
-          >
-            <X className="size-3.5" />
-          </button>
+        <div className="flex items-center gap-0.5">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-6 cursor-pointer"
+                onClick={handleReset}
+                aria-label="重置未读"
+              >
+                <RotateCcw className="size-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent sideOffset={4}>重置未读</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-6 cursor-pointer"
+                onClick={() => setCollapsed(true)}
+                aria-label="收起"
+              >
+                <ChevronDown className="size-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent sideOffset={4}>收起</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="text-destructive hover:text-destructive size-6 cursor-pointer"
+                onClick={handleDisable}
+                aria-label="关闭 Mock"
+              >
+                <X className="size-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent sideOffset={4}>关闭 Mock</TooltipContent>
+          </Tooltip>
         </div>
       </div>
 
-      <select
+      <Select
         value={scenario}
-        onChange={(e) => handleScenarioChange(e.target.value as Exclude<BotMockScenario, 'off'>)}
-        className="bg-background mb-2 w-full rounded border px-2 py-1 text-xs"
+        onValueChange={(value) => handleScenarioChange(value as Exclude<BotMockScenario, 'off'>)}
       >
-        {SCENARIOS.map((item) => (
-          <option key={item.value} value={item.value}>
-            {item.label}
-          </option>
-        ))}
-      </select>
+        <SelectTrigger size="sm" className="w-full text-xs">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {SCENARIOS.map((item) => (
+            <SelectItem key={item.value} value={item.value} className="text-xs">
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
 
       <div className="flex flex-wrap gap-1.5">
-        {[
-          { to: '/explore', label: '探索页' },
-          { to: '/biaobiao', label: '表表主页' },
-          { to: '/rabithua', label: '真人主页' },
-          { to: '/profile/bots', label: '我的 Bot' },
-          { to: '/profile/setting', label: '设置' },
-        ].map((link) => (
-          <Link
+        {QUICK_LINKS.map((link) => (
+          <Button
             key={link.to}
-            to={link.to}
-            className={`rounded border px-2 py-0.5 text-[11px] transition-colors ${
-              location.pathname === link.to
-                ? 'bg-foreground text-background border-foreground'
-                : 'hover:bg-muted'
-            }`}
+            variant={location.pathname === link.to ? 'default' : 'outline'}
+            size="sm"
+            className="h-6 px-2 text-xs"
+            asChild
           >
-            {link.label}
-          </Link>
+            <Link to={link.to}>{link.label}</Link>
+          </Button>
         ))}
       </div>
     </div>

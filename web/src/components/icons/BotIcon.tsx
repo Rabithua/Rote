@@ -1,5 +1,6 @@
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { Bot } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -19,28 +20,15 @@ export function BotIcon({
   const { t } = useTranslation('translation', { keyPrefix: 'bots.icon' });
   const tooltipText = official ? t('officialTooltip') : t('tooltip');
 
-  const svg = (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+  const icon = (
+    <Bot
       className={cn(
         'size-4 shrink-0',
         official ? 'text-theme' : 'text-muted-foreground',
         className
       )}
       aria-hidden="true"
-    >
-      <path d="M12 8V4H8" />
-      <rect width="16" height="12" x="4" y="8" rx="3" />
-      <path d="M2 14h2" />
-      <path d="M20 14h2" />
-      <path d="M15 13v2" />
-      <path d="M9 13v2" />
-    </svg>
+    />
   );
 
   const element = onClick ? (
@@ -53,11 +41,11 @@ export function BotIcon({
       aria-label={tooltipText}
       className="inline-flex shrink-0 cursor-pointer items-center justify-center transition-opacity hover:opacity-75"
     >
-      {svg}
+      {icon}
     </button>
   ) : (
     <span className="inline-flex shrink-0 items-center justify-center" aria-label={tooltipText}>
-      {svg}
+      {icon}
     </span>
   );
 

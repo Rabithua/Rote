@@ -30,7 +30,7 @@ export default function BotExplainerDialog({ open, onOpenChange, bot }: BotExpla
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent closeLabel={t('close')} className="sm:max-w-md">
         <DialogHeader>
           <div className="flex items-center gap-3">
             <UserAvatar avatar={bot.avatar} className="size-11 shrink-0 border" />
@@ -49,15 +49,17 @@ export default function BotExplainerDialog({ open, onOpenChange, bot }: BotExpla
           </div>
         </DialogHeader>
 
-        <div className="bg-muted/40 space-y-2 rounded-xl border p-3.5 text-sm leading-relaxed">
+        <div className="bg-muted space-y-2 rounded-md p-3.5 text-sm leading-relaxed">
           <p className="font-medium">{t('heading')}</p>
-          <p className="text-muted-foreground text-xs">{t('pointManaged')}</p>
-          <p className="text-muted-foreground text-xs">{t('pointExploreIsolated')}</p>
-          <p className="text-muted-foreground text-xs">{t('pointSilentRead')}</p>
+          <ul className="text-muted-foreground list-disc space-y-1.5 pl-4 text-xs leading-relaxed">
+            <li>{t('pointManaged')}</li>
+            <li>{t('pointExploreIsolated')}</li>
+            <li>{t('pointSilentRead')}</li>
+          </ul>
         </div>
 
         <DialogFooter>
-          <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
+          <Button type="button" onClick={() => onOpenChange(false)}>
             {t('close')}
           </Button>
         </DialogFooter>

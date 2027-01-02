@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Loader } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Area } from 'react-easy-crop';
 import Cropper from 'react-easy-crop';
 import { useTranslation } from 'react-i18next';
@@ -26,7 +26,21 @@ export default function AvatarCropDialog({
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
 
-  const onCropComplete = useCallback((_: any, croppedAreaPixelsData: Area) => {
+  const previewUrl = useMemo(
+    () => (imageFile ? URL.createObjectURL(imageFile) : undefined),
+    [imageFile]
+  );
+
+  useEffect(
+    () => () => {
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+      }
+    },
+    [previewUrl]
+  );
+
+  const onCropComplete = useCallback((_: Area, croppedAreaPixelsData: Area) => {
     setCroppedAreaPixels(croppedAreaPixelsData);
   }, []);
 
@@ -39,14 +53,14 @@ export default function AvatarCropDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{t('cropAvatar')}</DialogTitle>
         </DialogHeader>
         <div className="relative h-[300px] w-full">
-          {imageFile && (
+          {previewUrl && (
             <Cropper
-              image={URL.createObjectURL(imageFile) || undefined}
+              image={previewUrl}
               crop={crop}
               zoom={zoom}
               aspect={1}
@@ -56,7 +70,7 @@ export default function AvatarCropDialog({
             />
           )}
         </div>
-        <Button className={`mt-4 w-full`} onClick={handleSave} disabled={isUploading}>
+        <Button className="mt-4 w-full" onClick={handleSave} disabled={isUploading}>
           {isUploading && <Loader className="mr-2 size-4 animate-spin" />}
           {isUploading ? t('uploading') : t('done')}
         </Button>

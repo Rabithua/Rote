@@ -3,14 +3,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { DeleteConfirmDialog } from '@/components/ui/delete-confirm-dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,6 +32,7 @@ import {
   Loader,
   KeyRound,
   Search,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -322,8 +316,12 @@ export default function UsersTab({ onSavingChange }: UsersTabProps) {
                       <TableCell>{user.nickname || '-'}</TableCell>
                       <TableCell>
                         {user.isBot ? (
-                          <Badge variant="secondary">
-                            {user.botStatus === 'disabled' ? t('table.botDisabled') : 'bot'}
+                          <Badge
+                            variant={user.botStatus === 'disabled' ? 'destructive' : 'secondary'}
+                          >
+                            {user.botStatus === 'disabled'
+                              ? t('table.botDisabled')
+                              : t('table.bot')}
                           </Badge>
                         ) : (
                           <Badge variant="outline">{user.role}</Badge>
@@ -377,7 +375,11 @@ export default function UsersTab({ onSavingChange }: UsersTabProps) {
                                   }
                                   disabled={certificationUserId === user.id}
                                 >
-                                  <CheckCircle2 className="mr-2 size-4" />
+                                  {certificationUserId === user.id ? (
+                                    <Loader className="size-4 animate-spin" />
+                                  ) : (
+                                    <CheckCircle2 className="size-4" />
+                                  )}
                                   {user.botOfficial
                                     ? t('table.removeBotOfficial')
                                     : t('table.markBotOfficial')}
@@ -390,7 +392,11 @@ export default function UsersTab({ onSavingChange }: UsersTabProps) {
                                   }
                                   disabled={certificationUserId === user.id}
                                 >
-                                  <Ban className="mr-2 size-4" />
+                                  {certificationUserId === user.id ? (
+                                    <Loader className="size-4 animate-spin" />
+                                  ) : (
+                                    <Ban className="size-4" />
+                                  )}
                                   {user.botStatus === 'disabled'
                                     ? t('table.enableBot')
                                     : t('table.disableBot')}
@@ -403,7 +409,11 @@ export default function UsersTab({ onSavingChange }: UsersTabProps) {
                                   }
                                   disabled={certificationUserId === user.id}
                                 >
-                                  <KeyRound className="mr-2 size-4" />
+                                  {certificationUserId === user.id ? (
+                                    <Loader className="size-4 animate-spin" />
+                                  ) : (
+                                    <Sparkles className="size-4" />
+                                  )}
                                   {user.botSemanticIndexEnabled
                                     ? t('table.disableBotSemantic')
                                     : t('table.enableBotSemantic')}
@@ -494,24 +504,19 @@ export default function UsersTab({ onSavingChange }: UsersTabProps) {
         )}
       </div>
 
-      {/* 删除确认对话框 */}
-      <Dialog open={!!deleteUserId} onOpenChange={(open) => !open && setDeleteUserId(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t('deleteConfirm.title')}</DialogTitle>
-            <DialogDescription>{t('deleteConfirm.description')}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteUserId(null)} disabled={isDeleting}>
-              {t('deleteConfirm.cancel')}
-            </Button>
-            <Button variant="destructive" onClick={handleDeleteUser} disabled={isDeleting}>
-              {isDeleting && <Loader className="mr-2 size-4 animate-spin" />}
-              {isDeleting ? t('deleteConfirm.deleting') : t('deleteConfirm.confirm')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DeleteConfirmDialog
+        open={Boolean(deleteUserId)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteUserId(null);
+        }}
+        title={t('deleteConfirm.title')}
+        description={t('deleteConfirm.description')}
+        cancelLabel={t('deleteConfirm.cancel')}
+        confirmLabel={t('deleteConfirm.confirm')}
+        deletingLabel={t('deleteConfirm.deleting')}
+        isDeleting={isDeleting}
+        onConfirm={handleDeleteUser}
+      />
       <UserPermissionsDialog
         user={permissionUser}
         onClose={() => setPermissionUser(null)}

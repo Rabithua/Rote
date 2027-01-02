@@ -1,4 +1,5 @@
 import UserAvatar from '@/components/others/UserAvatar';
+import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -96,7 +97,7 @@ export default function ExploreBotStrip({
                       className={cn(
                         'relative flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-all',
                         isDigestActive
-                          ? 'border-theme bg-theme text-primary-foreground opacity-100'
+                          ? 'border-theme/40 bg-theme/10 text-theme ring-theme ring-offset-background opacity-100 ring-2 ring-offset-1'
                           : 'border-border bg-secondary text-foreground opacity-75 hover:opacity-100'
                       )}
                     >
@@ -106,7 +107,7 @@ export default function ExploreBotStrip({
                       )}
                     </button>
                   </TooltipTrigger>
-                  <TooltipContent side="bottom" className="text-xs">
+                  <TooltipContent side="bottom" sideOffset={4}>
                     {t('unreadDigest')}
                   </TooltipContent>
                 </Tooltip>
@@ -114,13 +115,18 @@ export default function ExploreBotStrip({
 
               {orderedBots.map((bot) => {
                 const isSelected = activeSource.kind === 'bot' && activeSource.botId === bot.botId;
+                const isMenuOpen = menuBotId === bot.botId;
                 const displayName = bot.nickname || bot.username;
+                const tooltipLabel =
+                  bot.nickname && bot.nickname !== bot.username
+                    ? `${bot.nickname} (@${bot.username})`
+                    : `@${bot.username}`;
                 return (
                   <DropdownMenu
                     key={bot.botId}
-                    open={menuBotId === bot.botId}
+                    open={isMenuOpen}
                     onOpenChange={(open) => {
-                      if (!open && menuBotId === bot.botId) setMenuBotId(null);
+                      if (!open && isMenuOpen) setMenuBotId(null);
                     }}
                   >
                     <div className="relative inline-flex shrink-0">
@@ -149,30 +155,29 @@ export default function ExploreBotStrip({
                                 : 'opacity-70 hover:opacity-100'
                             )}
                           >
-                            <UserAvatar
-                              avatar={bot.avatar}
-                              className="size-7 rounded-full border"
-                            />
+                            <UserAvatar avatar={bot.avatar} className="size-7 border" />
                             {bot.hasUnread && (
                               <span className="bg-destructive ring-background absolute top-0 right-0 size-2 rounded-full ring-[1.5px]" />
                             )}
                           </button>
                         </TooltipTrigger>
-                        <TooltipContent side="bottom" className="text-xs">
-                          {displayName} (@{bot.username})
-                        </TooltipContent>
+                        {!isMenuOpen && (
+                          <TooltipContent side="bottom" sideOffset={4}>
+                            {tooltipLabel}
+                          </TooltipContent>
+                        )}
                       </Tooltip>
                     </div>
                     <DropdownMenuContent align="start" onClick={(event) => event.stopPropagation()}>
                       <DropdownMenuItem onClick={() => navigate(`/${bot.username}`)}>
-                        <ExternalLink className="mr-2 size-4" />
+                        <ExternalLink className="size-4" />
                         {t('viewProfile')}
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         variant="destructive"
                         onClick={() => onUnsubscribeBot(bot.botId)}
                       >
-                        <Trash2 className="mr-2 size-4" />
+                        <Trash2 className="size-4" />
                         {t('unsubscribe')}
                       </DropdownMenuItem>
                     </DropdownMenuContent>
@@ -180,26 +185,28 @@ export default function ExploreBotStrip({
                 );
               })}
             </div>
-            <div className="from-background/0 to-background pointer-events-none absolute inset-y-0 right-0 w-4 bg-gradient-to-r" />
+            <div className="to-background pointer-events-none absolute inset-y-0 right-0 w-4 bg-gradient-to-r from-transparent" />
           </div>
         )}
 
         {/* Circular '+' right behind the avatars */}
         <Tooltip>
           <TooltipTrigger asChild>
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="icon"
               onClick={(event) => {
                 event.stopPropagation();
                 onOpenDiscover();
               }}
               aria-label={t('discoverBots')}
-              className="border-border bg-secondary/70 text-muted-foreground hover:bg-secondary hover:text-foreground flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors"
+              className="border-border text-muted-foreground hover:text-foreground size-7 shrink-0 cursor-pointer rounded-full border shadow-none"
             >
               <Plus className="size-4" />
-            </button>
+            </Button>
           </TooltipTrigger>
-          <TooltipContent side="bottom" className="text-xs">
+          <TooltipContent side="bottom" sideOffset={4}>
             {t('discoverBots')}
           </TooltipContent>
         </Tooltip>

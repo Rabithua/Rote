@@ -1,20 +1,15 @@
 import { BotIcon } from '@/components/icons/BotIcon';
 import NavBar from '@/components/layout/navBar';
 import LoadingPlaceholder from '@/components/others/LoadingPlaceholder';
+import PageRequestError from '@/components/others/PageRequestError';
 import UserAvatar from '@/components/others/UserAvatar';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
+import { DeleteConfirmDialog } from '@/components/ui/delete-confirm-dialog';
+import BotDetailView, { type BotEditFormState } from '@/features/bots/BotDetailView';
 import BotVisibilityTipDialog from '@/features/bots/BotVisibilityTipDialog';
+import CreateBotDialog, { type CreateBotFormState } from '@/features/bots/CreateBotDialog';
+import { BOT_VISIBILITY_OPTIONS } from '@/features/bots/BotVisibilitySelector';
 import {
   createBotOpenKey,
   createManagedBot,
@@ -39,23 +34,10 @@ import {
 import type { OpenKey } from '@/types/main';
 import { getErrorMessage } from '@/utils/error';
 import { isHeicFile } from '@/utils/uploadHelpers';
-import {
-  Camera,
-  Check,
-  ChevronRight,
-  Copy,
-  ExternalLink,
-  Info,
-  KeyRound,
-  Loader2,
-  Plus,
-  Stars,
-  Trash2,
-} from 'lucide-react';
+import { ChevronRight, Plus, Stars } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Area } from 'react-easy-crop';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import useSWR from 'swr';
 
@@ -67,6 +49,14 @@ function blobToDataUrl(blob: Blob): Promise<string> {
     reader.readAsDataURL(blob);
   });
 }
+
+const INITIAL_CREATE_FORM: CreateBotFormState = {
+  username: '',
+  nickname: '',
+  description: '',
+  avatar: '',
+  visibility: 'unlisted',
+};
 
 export default function MyBotsPage() {
   const { t } = useTranslation('translation', { keyPrefix: 'bots.console' });
@@ -82,6 +72,7 @@ export default function MyBotsPage() {
 
   const {
     data: ownedData,
+    error: ownedError,
     isLoading,
     mutate: mutateOwned,
   } = useSWR<OwnedBotsResponse>('/bots/mine', fetchOwnedBots);
@@ -98,19 +89,12 @@ export default function MyBotsPage() {
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarUploading, setAvatarUploading] = useState(false);
 
-  const [createForm, setCreateForm] = useState({
-    username: '',
+  const [createForm, setCreateForm] = useState<CreateBotFormState>(INITIAL_CREATE_FORM);
+  const [editForm, setEditForm] = useState<BotEditFormState>({
     nickname: '',
     description: '',
-    avatar: '' as string,
-    visibility: 'unlisted' as BotVisibility,
-  });
-
-  const [editForm, setEditForm] = useState({
-    nickname: '',
-    description: '',
-    avatar: '' as string,
-    avatarAttachmentId: null as string | null,
+    avatar: '',
+    avatarAttachmentId: null,
   });
 
   const items = ownedData?.items ?? [];
@@ -131,6 +115,7 @@ export default function MyBotsPage() {
 
   const {
     data: openKeys,
+    error: openKeysError,
     isLoading: openKeysLoading,
     mutate: mutateOpenKeys,
   } = useSWR<OpenKey[]>(selectedBot ? `/bots/${selectedBot.botId}/openkeys` : null, () =>
@@ -151,7 +136,7 @@ export default function MyBotsPage() {
     event.target.value = '';
     if (!file) return;
     if (isHeicFile(file)) {
-      toast.error(tProfile('heicNotSupported') || 'HEIC is not supported');
+      toast.error(tProfile('heicNotSupported'));
       return;
     }
     setAvatarFile(file);
@@ -200,20 +185,14 @@ export default function MyBotsPage() {
 
   const handleOpenCreate = () => {
     if (ownedData && !ownedData.canCreate) {
-      if (ownedData.limit === 0) {
-        toast.info(t('requiresProNotice'));
-      } else {
-        toast.info(t('limitReachedNotice', { limit: ownedData.limit ?? 0 }));
-      }
+      toast.info(
+        ownedData.limit === 0
+          ? t('requiresProNotice')
+          : t('limitReachedNotice', { limit: ownedData.limit ?? 0 })
+      );
       return;
     }
-    setCreateForm({
-      username: '',
-      nickname: '',
-      description: '',
-      avatar: '',
-      visibility: 'unlisted',
-    });
+    setCreateForm(INITIAL_CREATE_FORM);
     setCreateOpen(true);
   };
 
@@ -320,11 +299,11 @@ export default function MyBotsPage() {
     }
   };
 
-  const handleDeleteOpenKey = async (keyId: string) => {
+  const handleDeleteOpenKey = async (openKey: OpenKey) => {
     if (!selectedBot) return;
-    setBusyAction(`deleteKey:${keyId}`);
+    setBusyAction(`deleteKey:${openKey.id}`);
     try {
-      await deleteBotOpenKey(selectedBot.botId, keyId);
+      await deleteBotOpenKey(selectedBot.botId, openKey.id);
       await Promise.all([mutateOpenKeys(), mutateOwned()]);
       toast.success(t('openKeyDeleted'));
     } catch (error) {
@@ -334,28 +313,18 @@ export default function MyBotsPage() {
     }
   };
 
-  const handleCopy = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success(t('copied'));
-    } catch {
-      toast.error(t('copyFailed'));
-    }
-  };
-
-  const visibilityOptions: Array<{ key: BotVisibility; title: string; desc: string }> = [
-    { key: 'public', title: t('visibility.public'), desc: t('visibility.publicDesc') },
-    { key: 'unlisted', title: t('visibility.unlisted'), desc: t('visibility.unlistedDesc') },
-    { key: 'owner_only', title: t('visibility.ownerOnly'), desc: t('visibility.ownerOnlyDesc') },
-  ];
-
   const quotaLabel =
-    ownedData?.limit === null || ownedData?.limit === 0
+    ownedData?.limit === null
       ? t('usageUnlimited', { count: ownedData?.usedCount ?? 0 })
       : t('usageLimited', {
           count: ownedData?.usedCount ?? 0,
           limit: ownedData?.limit ?? 0,
         });
+
+  const visibilityLabel = (visibility: BotVisibility) => {
+    const match = BOT_VISIBILITY_OPTIONS.find((option) => option.key === visibility);
+    return match ? t(match.titleKey) : visibility;
+  };
 
   return (
     <ContainerWithSideBar
@@ -378,230 +347,29 @@ export default function MyBotsPage() {
       />
 
       {selectedBot ? (
-        <>
-          {/* Single-column Bot Detail view (native Rote Web divide-y style) */}
-          <NavBar
-            title={selectedBot.nickname || selectedBot.username}
-            icon={
-              <BotIcon official={selectedBot.official} className="size-5" showTooltip={false} />
-            }
-            onBack={() => setSelectedBotId(null)}
-          >
-            <Button variant="ghost" size="sm" asChild className="ml-auto shrink-0">
-              <Link to={`/${selectedBot.username}`}>
-                <ExternalLink className="size-4" />
-                {t('openHomepage')}
-              </Link>
-            </Button>
-          </NavBar>
-
-          {/* Section 1: Avatar & Basic Info */}
-          <div className="space-y-4 p-4">
-            <div className="flex items-center gap-4">
-              <button
-                type="button"
-                onClick={() => triggerAvatarPicker('edit')}
-                className="group relative shrink-0 cursor-pointer rounded-full"
-                title={t('changeAvatar')}
-              >
-                <UserAvatar
-                  avatar={editForm.avatar || selectedBot.avatar}
-                  className="size-16 rounded-full border"
-                />
-                <span className="bg-background/90 text-foreground absolute right-0 bottom-0 flex size-6 items-center justify-center rounded-full border shadow-xs transition-transform group-hover:scale-105">
-                  <Camera className="size-3.5" />
-                </span>
-              </button>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-base font-semibold">
-                  <span className="truncate">{selectedBot.nickname || selectedBot.username}</span>
-                  <BotIcon official={selectedBot.official} showTooltip={false} />
-                  {selectedBot.status === 'disabled' && (
-                    <span className="bg-destructive/15 text-destructive rounded px-1.5 py-0.5 text-xs font-normal">
-                      {t('disabledBadge')}
-                    </span>
-                  )}
-                </div>
-                <div className="text-muted-foreground text-sm">@{selectedBot.username}</div>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="bot-edit-nickname" className="text-sm font-medium">
-                  {t('nicknameLabel')}
-                </Label>
-                <Input
-                  id="bot-edit-nickname"
-                  value={editForm.nickname}
-                  onChange={(e) => setEditForm((prev) => ({ ...prev, nickname: e.target.value }))}
-                  maxLength={20}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="bot-edit-desc" className="text-sm font-medium">
-                  {t('descriptionLabel')}
-                </Label>
-                <Textarea
-                  id="bot-edit-desc"
-                  rows={3}
-                  value={editForm.description}
-                  onChange={(e) =>
-                    setEditForm((prev) => ({ ...prev, description: e.target.value }))
-                  }
-                  maxLength={300}
-                />
-              </div>
-
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busyAction === 'save'}
-                onClick={() => void handleSaveProfile()}
-                className="w-full"
-              >
-                {busyAction === 'save' && <Loader2 className="mr-2 size-4 animate-spin" />}
-                {t('saveProfile')}
-              </Button>
-            </div>
-          </div>
-
-          {/* Section 2: Visibility & Explore Isolation */}
-          <div className="space-y-4 p-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="text-base font-semibold">{t('visibilityHeading')}</div>
-              <button
-                type="button"
-                onClick={() => setVisibilityTipOpen(true)}
-                aria-label={t('visibilityTipLabel')}
-                className="text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center gap-1 text-xs"
-              >
-                <Info className="size-4" />
-              </button>
-            </div>
-
-            <div className="divide-y rounded-lg border">
-              {visibilityOptions.map((opt) => {
-                const active = selectedBot.visibility === opt.key;
-                return (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    disabled={busyAction !== null}
-                    onClick={() => void handleChangeVisibility(opt.key)}
-                    className={`flex w-full cursor-pointer items-center justify-between gap-3 p-3 text-left transition-colors ${
-                      active ? 'bg-muted/50' : 'hover:bg-muted/20'
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium">{opt.title}</div>
-                      <div className="text-muted-foreground text-xs">{opt.desc}</div>
-                    </div>
-                    {active && <Check className="text-theme size-4 shrink-0" />}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="bg-muted text-muted-foreground rounded-md p-3 text-sm">
-              {t('allowExploreLockedDesc')}
-            </div>
-          </div>
-
-          {/* Section 3: Bot OpenKeys (matches OpenKeySection flat divide-y style) */}
-          <div className="flex flex-col divide-y">
-            <div className="flex items-center justify-between gap-2 p-4">
-              <div>
-                <div className="flex items-center gap-1.5 text-base font-semibold">
-                  <KeyRound className="size-4" />
-                  {t('openKeysTitle')}
-                </div>
-                <p className="text-muted-foreground text-sm">{t('storageOwnerHint')}</p>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={busyAction === 'createKey'}
-                onClick={() => void handleCreateOpenKey()}
-              >
-                {busyAction === 'createKey' ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  <Plus className="size-4" />
-                )}
-                {t('createOpenKey')}
-              </Button>
-            </div>
-
-            {openKeysLoading ? (
-              <LoadingPlaceholder className="py-8" size={5} />
-            ) : !openKeys || openKeys.length === 0 ? (
-              <div className="text-muted-foreground p-6 text-center text-sm">{t('noOpenKeys')}</div>
-            ) : (
-              <div className="divide-y">
-                {openKeys.map((key) => (
-                  <div
-                    key={key.id}
-                    className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
-                  >
-                    <code className="min-w-0 flex-1 truncate font-mono text-xs">{key.id}</code>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        className="size-8"
-                        onClick={() => void handleCopy(key.id)}
-                        aria-label={t('copyOpenKey')}
-                      >
-                        <Copy className="size-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        className="text-destructive hover:text-destructive size-8"
-                        disabled={busyAction === `deleteKey:${key.id}`}
-                        onClick={() => void handleDeleteOpenKey(key.id)}
-                        aria-label={t('deleteOpenKey')}
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Section 4: Status & Delete (matches SettingsPage bottom sections) */}
-          <div className="space-y-3 p-4">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busyAction === 'status'}
-              onClick={() => void handleToggleStatus()}
-              className="w-full"
-            >
-              {selectedBot.status === 'active' ? t('disableBot') : t('enableBot')}
-            </Button>
-
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => setDeleteTarget(selectedBot)}
-              className="w-full"
-            >
-              <Trash2 className="size-4" />
-              {t('deleteBot')}
-            </Button>
-          </div>
-        </>
+        <BotDetailView
+          bot={selectedBot}
+          editForm={editForm}
+          onEditFormChange={setEditForm}
+          onBack={() => setSelectedBotId(null)}
+          onPickAvatar={() => triggerAvatarPicker('edit')}
+          isUploadingAvatar={avatarUploading && avatarCropTarget === 'edit'}
+          onSaveProfile={handleSaveProfile}
+          onChangeVisibility={handleChangeVisibility}
+          onOpenVisibilityTip={() => setVisibilityTipOpen(true)}
+          onToggleStatus={handleToggleStatus}
+          onRequestDelete={() => setDeleteTarget(selectedBot)}
+          busyAction={busyAction}
+          openKeys={openKeys}
+          openKeysLoading={openKeysLoading}
+          openKeysError={openKeysError}
+          onRetryOpenKeys={() => void mutateOpenKeys()}
+          onMutateOpenKeys={mutateOpenKeys}
+          onCreateOpenKey={() => void handleCreateOpenKey()}
+          onDeleteOpenKey={handleDeleteOpenKey}
+        />
       ) : (
         <>
-          {/* Full-width Bot List view (matches BlockedUsersPage & SettingsPage) */}
           <NavBar
             title={t('title')}
             icon={<BotIcon className="text-foreground size-5" showTooltip={false} />}
@@ -611,7 +379,7 @@ export default function MyBotsPage() {
               size="sm"
               variant="outline"
               onClick={handleOpenCreate}
-              className="ml-auto shrink-0"
+              className="ml-auto shrink-0 cursor-pointer"
             >
               <Plus className="size-4" />
               {t('createButton')}
@@ -620,21 +388,41 @@ export default function MyBotsPage() {
 
           {isLoading ? (
             <LoadingPlaceholder className="py-16" size={6} />
+          ) : ownedError ? (
+            <PageRequestError error={ownedError} onRetry={() => void mutateOwned()} />
           ) : (
             <>
-              <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs">
-                <span>{quotaLabel}</span>
-                <span>{t('storageOwnerHint')}</span>
+              <div className="space-y-3 p-4">
+                <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span>{quotaLabel}</span>
+                  <span>{t('storageOwnerHint')}</span>
+                </div>
+                {ownedData && !ownedData.canCreate && (
+                  <div className="bg-muted text-muted-foreground rounded-md p-3 text-sm">
+                    {ownedData.limit === 0
+                      ? t('requiresProNotice')
+                      : t('limitReachedNotice', { limit: ownedData.limit ?? 0 })}
+                  </div>
+                )}
               </div>
 
               {items.length === 0 ? (
-                <div className="space-y-3 p-10 text-center">
-                  <div className="text-sm font-medium">{t('emptyTitle')}</div>
-                  <p className="text-muted-foreground text-xs">{t('emptyDesc')}</p>
-                  <Button type="button" size="sm" variant="outline" onClick={handleOpenCreate}>
-                    <Plus className="size-4" />
-                    {t('createButton')}
-                  </Button>
+                <div className="p-4">
+                  <div className="space-y-3 rounded-lg border border-dashed p-10 text-center">
+                    <BotIcon className="text-info mx-auto size-8" showTooltip={false} />
+                    <div className="text-sm font-medium">{t('emptyTitle')}</div>
+                    <p className="text-muted-foreground text-xs">{t('emptyDesc')}</p>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleOpenCreate}
+                      className="cursor-pointer"
+                    >
+                      <Plus className="size-4" />
+                      {t('createButton')}
+                    </Button>
+                  </div>
                 </div>
               ) : (
                 <div className="divide-y">
@@ -646,25 +434,20 @@ export default function MyBotsPage() {
                       className="hover:bg-muted/30 flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors"
                     >
                       <div className="flex min-w-0 items-center gap-3">
-                        <UserAvatar
-                          avatar={bot.avatar}
-                          className="size-10 shrink-0 rounded-full border"
-                        />
-                        <div className="min-w-0">
+                        <UserAvatar avatar={bot.avatar} className="size-10 shrink-0 border" />
+                        <div className="min-w-0 space-y-0.5">
                           <div className="flex items-center gap-1.5">
                             <span className="truncate text-sm font-semibold">
                               {bot.nickname || bot.username}
                             </span>
                             <BotIcon official={bot.official} showTooltip={false} />
                             {bot.status === 'disabled' && (
-                              <span className="bg-destructive/15 text-destructive rounded px-1.5 py-0.5 text-xs">
-                                {t('disabledBadge')}
-                              </span>
+                              <Badge variant="destructive">{t('disabledBadge')}</Badge>
                             )}
                           </div>
                           <div className="text-muted-foreground truncate text-xs">
-                            @{bot.username} ·{' '}
-                            {visibilityOptions.find((o) => o.key === bot.visibility)?.title}
+                            <span className="font-mono">@{bot.username}</span> ·{' '}
+                            {visibilityLabel(bot.visibility)}
                           </div>
                         </div>
                       </div>
@@ -678,145 +461,33 @@ export default function MyBotsPage() {
         </>
       )}
 
-      {/* Create Bot Dialog */}
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t('createDialogTitle')}</DialogTitle>
-            <DialogDescription>{t('createDialogDesc')}</DialogDescription>
-          </DialogHeader>
+      <CreateBotDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        form={createForm}
+        onFormChange={setCreateForm}
+        onPickAvatar={() => triggerAvatarPicker('create')}
+        onOpenVisibilityTip={() => setVisibilityTipOpen(true)}
+        onSubmit={handleCreateBot}
+        isSubmitting={busyAction === 'create'}
+        isUploadingAvatar={avatarUploading && avatarCropTarget === 'create'}
+      />
 
-          <div className="space-y-4">
-            <div className="flex justify-center">
-              <button
-                type="button"
-                onClick={() => triggerAvatarPicker('create')}
-                className="group relative cursor-pointer rounded-full"
-                title={t('changeAvatar')}
-              >
-                <UserAvatar
-                  avatar={createForm.avatar || undefined}
-                  className="size-18 rounded-full border"
-                />
-                <span className="bg-background/90 text-foreground absolute right-0 bottom-0 flex size-6 items-center justify-center rounded-full border shadow-xs transition-transform group-hover:scale-105">
-                  <Camera className="size-3.5" />
-                </span>
-              </button>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="bot-create-username">{t('usernameLabel')}</Label>
-              <Input
-                id="bot-create-username"
-                placeholder="daily_digest"
-                value={createForm.username}
-                onChange={(e) => setCreateForm((prev) => ({ ...prev, username: e.target.value }))}
-                maxLength={20}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="bot-create-nickname">{t('nicknameLabel')}</Label>
-              <Input
-                id="bot-create-nickname"
-                placeholder={t('nicknamePlaceholder')}
-                value={createForm.nickname}
-                onChange={(e) => setCreateForm((prev) => ({ ...prev, nickname: e.target.value }))}
-                maxLength={20}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="bot-create-desc">{t('descriptionLabel')}</Label>
-              <Textarea
-                id="bot-create-desc"
-                rows={2}
-                value={createForm.description}
-                onChange={(e) =>
-                  setCreateForm((prev) => ({ ...prev, description: e.target.value }))
-                }
-                maxLength={300}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <Label>{t('visibilityHeading')}</Label>
-                <button
-                  type="button"
-                  onClick={() => setVisibilityTipOpen(true)}
-                  className="text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center gap-1 text-xs"
-                >
-                  <Info className="size-3.5" />
-                </button>
-              </div>
-              <div className="divide-y rounded-lg border">
-                {visibilityOptions.map((opt) => {
-                  const active = createForm.visibility === opt.key;
-                  return (
-                    <button
-                      key={opt.key}
-                      type="button"
-                      onClick={() => setCreateForm((prev) => ({ ...prev, visibility: opt.key }))}
-                      className={`flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors ${
-                        active ? 'bg-muted/50' : 'hover:bg-muted/20'
-                      }`}
-                    >
-                      <div>
-                        <div className="font-medium">{opt.title}</div>
-                        <div className="text-muted-foreground text-[11px]">{opt.desc}</div>
-                      </div>
-                      {active && <Check className="text-theme size-3.5 shrink-0" />}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
-              {t('cancel')}
-            </Button>
-            <Button
-              type="button"
-              disabled={busyAction === 'create'}
-              onClick={() => void handleCreateBot()}
-            >
-              {busyAction === 'create' && <Loader2 className="mr-1.5 size-3.5 animate-spin" />}
-              {t('createSubmit')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Delete Bot Confirm Dialog */}
-      <Dialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t('deleteConfirmTitle')}</DialogTitle>
-            <DialogDescription>
-              {t('deleteConfirmDesc', {
-                name: deleteTarget?.nickname || deleteTarget?.username || '',
-              })}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setDeleteTarget(null)}>
-              {t('cancel')}
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={busyAction === 'delete'}
-              onClick={() => void handleConfirmDelete()}
-            >
-              {busyAction === 'delete' && <Loader2 className="mr-1.5 size-3.5 animate-spin" />}
-              {t('deleteBot')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DeleteConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        title={t('deleteConfirmTitle')}
+        description={t('deleteConfirmDesc', {
+          name: deleteTarget?.nickname || deleteTarget?.username || '',
+        })}
+        cancelLabel={t('cancel')}
+        confirmLabel={t('deleteBot')}
+        deletingLabel={t('deleting')}
+        isDeleting={busyAction === 'delete'}
+        onConfirm={handleConfirmDelete}
+      />
 
       <AvatarCropDialog
         isOpen={Boolean(avatarFile)}

@@ -25,7 +25,7 @@ import { useAPIGet, useAPIInfinite } from '@/utils/fetcher';
 import { getRotesV2 } from '@/utils/roteApi';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import Linkify from 'linkify-react';
-import { Globe2, RefreshCw, Stars } from 'lucide-react';
+import { Globe2, Loader, RefreshCw, Stars } from 'lucide-react';
 import moment from 'moment';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -201,8 +201,8 @@ function UserPage() {
                 avatar={userInfo?.avatar}
                 className="bg-background size-6 shrink-0 border sm:block"
               />
-              <span className="inline-flex items-center gap-1">
-                {userInfo?.nickname || userInfo?.username}
+              <span className="inline-flex min-w-0 items-center gap-1">
+                <span className="truncate">{userInfo?.nickname || userInfo?.username}</span>
                 {userInfo?.isBot ? (
                   <BotIcon
                     official={userInfo.botOfficial}
@@ -247,7 +247,9 @@ function UserPage() {
                       variant={userInfo.bot?.viewerHasSubscribed ? 'secondary' : 'default'}
                       disabled={subscribing}
                       onClick={() => void handleToggleBotSubscribe()}
+                      className="cursor-pointer"
                     >
+                      {subscribing && <Loader className="size-3.5 animate-spin" />}
                       {userInfo.bot?.viewerHasSubscribed ? tBot('subscribed') : tBot('subscribe')}
                     </Button>
                   )}
@@ -262,7 +264,7 @@ function UserPage() {
           </div>
           <div className="mx-4 flex flex-col gap-1">
             <div className="inline-flex items-center gap-1.5 text-2xl font-semibold">
-              {userInfo?.nickname}
+              {userInfo?.nickname || userInfo?.username}
               {userInfo?.isBot ? (
                 <BotIcon
                   official={userInfo.botOfficial}

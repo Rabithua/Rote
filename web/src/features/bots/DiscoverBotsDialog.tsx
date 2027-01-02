@@ -1,5 +1,6 @@
 import { BotIcon } from '@/components/icons/BotIcon';
 import LoadingPlaceholder from '@/components/others/LoadingPlaceholder';
+import PageRequestError from '@/components/others/PageRequestError';
 import UserAvatar from '@/components/others/UserAvatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -11,7 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { formatTimeAgo } from '@/utils/main';
-import { X } from 'lucide-react';
+import { Loader, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -38,6 +39,7 @@ export default function DiscoverBotsDialog({
 
   const {
     data: publicBots,
+    error,
     isLoading,
     mutate: mutateDiscover,
   } = useSWR<DiscoverableBotItem[]>(open ? '/bots/discover' : null, () => fetchDiscoverableBots());
@@ -74,6 +76,7 @@ export default function DiscoverBotsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         onOpenAutoFocus={(event) => event.preventDefault()}
+        closeLabel={t('close')}
         className="flex max-h-[82vh] flex-col overflow-hidden sm:max-w-lg"
       >
         <DialogHeader>
@@ -94,6 +97,11 @@ export default function DiscoverBotsDialog({
               <div className="flex flex-wrap items-center gap-2.5 pt-1">
                 {subscribedBots.map((bot) => {
                   const displayName = bot.nickname || bot.username;
+                  const tooltipLabel =
+                    bot.nickname && bot.nickname !== bot.username
+                      ? `${bot.nickname} (@${bot.username})`
+                      : `@${bot.username}`;
+                  const isBusy = pendingBotId === bot.botId;
                   return (
                     <Tooltip key={bot.botId}>
                       <TooltipTrigger asChild>
@@ -105,22 +113,22 @@ export default function DiscoverBotsDialog({
                           >
                             <UserAvatar
                               avatar={bot.avatar}
-                              className="size-9 rounded-full border transition-opacity group-hover:opacity-90"
+                              className="size-9 border transition-opacity group-hover:opacity-90"
                             />
                           </Link>
                           <button
                             type="button"
-                            disabled={pendingBotId === bot.botId}
+                            disabled={isBusy}
                             onClick={() => void handleToggleSubscription(bot.botId, true)}
                             aria-label={t('unsubscribeBot', { name: displayName })}
-                            className="bg-background text-muted-foreground hover:border-foreground/30 hover:bg-foreground hover:text-background absolute -top-1 -right-1 flex size-4 cursor-pointer items-center justify-center rounded-full border shadow-xs transition-colors outline-none"
+                            className="bg-background text-muted-foreground hover:border-foreground/30 hover:bg-foreground hover:text-background focus-visible:ring-ring absolute -top-1 -right-1 flex size-4 cursor-pointer items-center justify-center rounded-full border shadow-xs transition-colors outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50"
                           >
                             <X className="size-2.5" />
                           </button>
                         </div>
                       </TooltipTrigger>
-                      <TooltipContent side="bottom" className="text-xs">
-                        {displayName} (@{bot.username})
+                      <TooltipContent side="bottom" sideOffset={4}>
+                        {tooltipLabel}
                       </TooltipContent>
                     </Tooltip>
                   );
@@ -140,26 +148,25 @@ export default function DiscoverBotsDialog({
 
             {isLoading ? (
               <LoadingPlaceholder className="py-8" size={5} />
+            ) : error ? (
+              <PageRequestError compact error={error} onRetry={() => void mutateDiscover()} />
             ) : unsubscribedPublicBots.length === 0 ? (
-              <div className="text-muted-foreground rounded-lg border border-dashed p-6 text-center text-xs">
+              <div className="text-muted-foreground rounded-lg border border-dashed p-10 text-center text-sm">
                 {t('emptyDirectory')}
               </div>
             ) : (
-              <div className="space-y-2">
+              <div className="divide-y rounded-lg border">
                 {unsubscribedPublicBots.map((bot) => {
                   const isBusy = pendingBotId === bot.botId;
                   return (
-                    <div
-                      key={bot.botId}
-                      className="bg-muted/20 flex items-start justify-between gap-3 rounded-lg border p-3"
-                    >
-                      <div className="flex min-w-0 items-start gap-2.5">
+                    <div key={bot.botId} className="flex items-start justify-between gap-3 p-3.5">
+                      <div className="flex min-w-0 items-start gap-3">
                         <Link
                           to={`/${bot.username}`}
                           onClick={() => onOpenChange(false)}
                           className="shrink-0"
                         >
-                          <UserAvatar avatar={bot.avatar} className="size-9 rounded-full border" />
+                          <UserAvatar avatar={bot.avatar} className="size-9 border" />
                         </Link>
                         <div className="min-w-0 space-y-0.5">
                           <div className="flex items-center gap-1.5">
@@ -170,7 +177,7 @@ export default function DiscoverBotsDialog({
                             >
                               {bot.nickname || bot.username}
                             </Link>
-                            <BotIcon official={bot.official} showTooltip={false} />
+                            <BotIcon official={bot.official} />
                           </div>
                           <div className="text-muted-foreground truncate text-xs">
                             @{bot.username}
@@ -191,8 +198,9 @@ export default function DiscoverBotsDialog({
                         size="sm"
                         disabled={isBusy}
                         onClick={() => void handleToggleSubscription(bot.botId, false)}
-                        className="shrink-0"
+                        className="shrink-0 cursor-pointer"
                       >
+                        {isBusy && <Loader className="size-3.5 animate-spin" />}
                         {t('subscribe')}
                       </Button>
                     </div>
