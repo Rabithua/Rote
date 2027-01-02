@@ -15,6 +15,7 @@ import {
 } from '../drizzle/schema';
 import { alias } from 'drizzle-orm/pg-core';
 import db from '../utils/drizzle';
+import { getMyOpenKeysWithStats, getOpenKeyUsageLogs } from '../utils/dbMethods/apikey';
 import { findRotesByIds } from '../utils/dbMethods/note';
 import { hasBlockInEitherDirection, subjectIsVisibleToViewer } from '../utils/dbMethods/userBlock';
 import { editMyProfile } from '../utils/dbMethods/userProfile';
@@ -709,11 +710,7 @@ export async function deleteManagedBotRecord(botId: string, ownerId: string): Pr
 
 export async function listBotOpenKeysForOwner(botId: string, ownerId: string) {
   await assertBotOwnedBy(botId, ownerId);
-  return db
-    .select()
-    .from(userOpenKeys)
-    .where(eq(userOpenKeys.userid, botId))
-    .orderBy(desc(userOpenKeys.createdAt));
+  return getMyOpenKeysWithStats(botId);
 }
 
 export async function createBotOpenKeyForOwner(
@@ -731,6 +728,44 @@ export async function createBotOpenKeyForOwner(
     })
     .returning();
   return created;
+}
+
+export async function updateBotOpenKeyForOwner(
+  botId: string,
+  ownerId: string,
+  keyId: string,
+  permissions: string[]
+) {
+  await assertBotOwnedBy(botId, ownerId);
+  const [updated] = await db
+    .update(userOpenKeys)
+    .set({ permissions, updatedAt: new Date() })
+    .where(and(eq(userOpenKeys.id, keyId), eq(userOpenKeys.userid, botId)))
+    .returning();
+  if (!updated) {
+    throw new BotError(BOT_ERROR_CODES.botNotFound, 'OpenKey not found', 404);
+  }
+  const withStats = (await getMyOpenKeysWithStats(botId)) as Array<{ id: string }>;
+  return withStats.find((item) => item.id === keyId) ?? updated;
+}
+
+export async function getBotOpenKeyLogsForOwner(
+  botId: string,
+  ownerId: string,
+  keyId: string,
+  limit = 50,
+  skip = 0
+) {
+  await assertBotOwnedBy(botId, ownerId);
+  const [existing] = await db
+    .select({ id: userOpenKeys.id })
+    .from(userOpenKeys)
+    .where(and(eq(userOpenKeys.id, keyId), eq(userOpenKeys.userid, botId)))
+    .limit(1);
+  if (!existing) {
+    throw new BotError(BOT_ERROR_CODES.botNotFound, 'OpenKey not found', 404);
+  }
+  return getOpenKeyUsageLogs(keyId, limit, skip);
 }
 
 export async function deleteBotOpenKeyForOwner(botId: string, ownerId: string, keyId: string) {

@@ -6,11 +6,13 @@ import {
   hasBotUnreadNotes,
   isBotPubliclyDiscoverable,
   isBotSemanticIndexEligible,
+  normalizeAndValidateBotOpenKeyPermissions,
   resolveBotCreationPolicy,
   resolveBotReadCursor,
   shouldShowUnreadDigest,
   sortSubscribedBots,
 } from './policy';
+import { BOT_ERROR_CODES, BotError } from './types';
 
 describe('bot visibility and access policy', () => {
   const ownerId = 'owner-1';
@@ -167,5 +169,28 @@ describe('bot creation policy', () => {
         maxProBots: 10,
       })
     ).toEqual({ canCreate: false, limit: 10, reason: 'limit_reached' });
+  });
+});
+
+describe('bot openkey permission validation', () => {
+  const allowed = ['SENDROTE', 'GETROTE', 'EDITROTE', 'UPLOADATTACHMENT'];
+
+  test('trims and deduplicates valid permissions', () => {
+    expect(
+      normalizeAndValidateBotOpenKeyPermissions([' SENDROTE ', 'GETROTE', 'SENDROTE'], allowed)
+    ).toEqual(['SENDROTE', 'GETROTE']);
+  });
+
+  test('rejects empty, non-array, blank, or unknown permissions with 400 BotError', () => {
+    for (const invalid of [[], null, [''], ['SENDROTE', 'ADMIN_ALL']]) {
+      try {
+        normalizeAndValidateBotOpenKeyPermissions(invalid, allowed);
+        throw new Error('Expected validation failure');
+      } catch (error) {
+        expect(error).toBeInstanceOf(BotError);
+        expect((error as BotError).code).toBe(BOT_ERROR_CODES.botInvalidPermissions);
+        expect((error as BotError).status).toBe(400);
+      }
+    }
   });
 });

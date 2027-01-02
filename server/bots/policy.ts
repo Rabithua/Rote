@@ -1,8 +1,10 @@
 import type { BotStatus, BotVisibility } from '../drizzle/schema';
 import { UserRole } from '../types/main';
 import {
+  BOT_ERROR_CODES,
   BOT_UNREAD_DIGEST_MIN_SUBSCRIBED,
   BOT_UNREAD_DIGEST_MIN_UNREAD,
+  BotError,
   PRO_DEFAULT_BOT_LIMIT,
 } from './types';
 
@@ -136,4 +138,48 @@ export function resolveBotCreationPolicy(params: {
     return { canCreate: false, limit: maxProBots, reason: 'limit_reached' };
   }
   return { canCreate: true, limit: maxProBots };
+}
+
+/**
+ * Validates and normalizes Bot OpenKey permissions against the canonical allowlist.
+ * Mirrors regular OpenKey validation: requires a non-empty array of valid permission strings.
+ */
+export function normalizeAndValidateBotOpenKeyPermissions(
+  raw: unknown,
+  allowedPermissions: readonly string[]
+): string[] {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    throw new BotError(
+      BOT_ERROR_CODES.botInvalidPermissions,
+      'At least one valid permission is required',
+      400
+    );
+  }
+
+  const allowedSet = new Set(allowedPermissions);
+  const normalized: string[] = [];
+
+  for (const item of raw) {
+    if (typeof item !== 'string') {
+      throw new BotError(BOT_ERROR_CODES.botInvalidPermissions, 'Permissions must be strings', 400);
+    }
+    const trimmed = item.trim();
+    if (!trimmed) {
+      throw new BotError(
+        BOT_ERROR_CODES.botInvalidPermissions,
+        'Permission value cannot be empty',
+        400
+      );
+    }
+    if (!allowedSet.has(trimmed)) {
+      throw new BotError(
+        BOT_ERROR_CODES.botInvalidPermissions,
+        `Invalid permission: ${trimmed}`,
+        400
+      );
+    }
+    normalized.push(trimmed);
+  }
+
+  return Array.from(new Set(normalized));
 }

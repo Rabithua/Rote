@@ -34,16 +34,22 @@ interface OpenKeyItemProps {
   openKey: OpenKey;
   mutate?: KeyedMutator<OpenKey[]>;
   onDelete?: (openKey: OpenKey) => void | Promise<void>;
+  onUpdate?: (openKey: OpenKey, permissions: string[]) => Promise<OpenKey>;
+  fetchLogs?: (openKey: OpenKey, limit: number, skip: number) => Promise<OpenKeyUsageLog[]>;
   isDeleting?: boolean;
   allowEdit?: boolean;
   allowLogs?: boolean;
   showUsageStats?: boolean;
 }
 
+type LogsPageKey = string | readonly ['customOpenKeyLogs', string, number, number];
+
 function OpenKeyItem({
   openKey,
   mutate,
   onDelete,
+  onUpdate,
+  fetchLogs,
   isDeleting = false,
   allowEdit = true,
   allowLogs = true,
@@ -60,9 +66,12 @@ function OpenKeyItem({
 
   const { ref, inView } = useInView();
 
-  const getKey = (pageIndex: number, previousPageData: OpenKeyUsageLog[]) => {
+  const getKey = (pageIndex: number, previousPageData: OpenKeyUsageLog[]): LogsPageKey | null => {
     if (!allowLogs || !isLogDialogOpen) return null;
     if (previousPageData && !previousPageData.length) return null; // reached the end
+    if (fetchLogs) {
+      return ['customOpenKeyLogs', openKey.id, pageIndex, logLimit] as const;
+    }
     return `/api-keys/${openKey.id}/logs?limit=${logLimit}&skip=${pageIndex * logLimit}`;
   };
 
@@ -71,9 +80,19 @@ function OpenKeyItem({
     size,
     setSize,
     isLoading: logsLoading,
-  } = useSWRInfinite<OpenKeyUsageLog[]>(getKey, (url: string) => get(url).then((res) => res.data), {
-    revalidateOnFocus: false,
-  });
+  } = useSWRInfinite<OpenKeyUsageLog[]>(
+    getKey,
+    (key: LogsPageKey) => {
+      if (typeof key !== 'string' && fetchLogs) {
+        const [, , pageIndex, limit] = key;
+        return fetchLogs(openKey, limit, pageIndex * limit);
+      }
+      return get(key as string).then((res) => res.data);
+    },
+    {
+      revalidateOnFocus: false,
+    }
+  );
 
   const logsData = data ? data.flat() : [];
   const isLoadingMore = logsLoading || (size > 0 && data && typeof data[size - 1] === 'undefined');
@@ -290,6 +309,7 @@ function OpenKeyItem({
               close={onModelCancel}
               openKey={openKey}
               mutate={mutate}
+              onSave={onUpdate ? (permissions) => onUpdate(openKey, permissions) : undefined}
             ></OpenKeyEditModel>
           </DialogContent>
         </Dialog>

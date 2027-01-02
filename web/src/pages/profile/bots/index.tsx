@@ -15,8 +15,10 @@ import {
   createManagedBot,
   deleteBotOpenKey,
   deleteManagedBot,
+  fetchBotOpenKeyLogs,
   fetchBotOpenKeys,
   fetchOwnedBots,
+  updateBotOpenKey,
   updateManagedBot,
 } from '@/features/bots/api';
 import { isBotMockEnabled } from '@/features/bots/devMock';
@@ -299,6 +301,18 @@ export default function MyBotsPage() {
     }
   };
 
+  const handleUpdateOpenKey = async (openKey: OpenKey, permissions: string[]) => {
+    if (!selectedBot) {
+      throw new Error('No Bot selected');
+    }
+    return updateBotOpenKey(selectedBot.botId, openKey.id, permissions);
+  };
+
+  const handleFetchOpenKeyLogs = async (openKey: OpenKey, limit: number, skip: number) => {
+    if (!selectedBot) return [];
+    return fetchBotOpenKeyLogs(selectedBot.botId, openKey.id, limit, skip);
+  };
+
   const handleDeleteOpenKey = async (openKey: OpenKey) => {
     if (!selectedBot) return;
     setBusyAction(`deleteKey:${openKey.id}`);
@@ -366,6 +380,8 @@ export default function MyBotsPage() {
           onRetryOpenKeys={() => void mutateOpenKeys()}
           onMutateOpenKeys={mutateOpenKeys}
           onCreateOpenKey={() => void handleCreateOpenKey()}
+          onUpdateOpenKey={handleUpdateOpenKey}
+          fetchOpenKeyLogs={handleFetchOpenKeyLogs}
           onDeleteOpenKey={handleDeleteOpenKey}
         />
       ) : (

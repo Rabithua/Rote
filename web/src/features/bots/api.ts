@@ -1,4 +1,4 @@
-import type { OpenKey } from '@/types/main';
+import type { OpenKey, OpenKeyUsageLog } from '@/types/main';
 import { del, get, patch, post, put } from '@/utils/api';
 import {
   isBotMockEnabled,
@@ -6,6 +6,7 @@ import {
   mockCreateManagedBot,
   mockDeleteBotOpenKey,
   mockDeleteManagedBot,
+  mockFetchBotOpenKeyLogs,
   mockFetchBotOpenKeys,
   mockFetchDiscoverableBots,
   mockFetchOwnedBots,
@@ -14,6 +15,7 @@ import {
   mockMarkBotsAsReadBatch,
   mockSubscribeToBot,
   mockUnsubscribeFromBot,
+  mockUpdateBotOpenKey,
   mockUpdateManagedBot,
 } from './devMock';
 import type {
@@ -121,9 +123,34 @@ export async function fetchBotOpenKeys(botId: string): Promise<OpenKey[]> {
 }
 
 export async function createBotOpenKey(botId: string, permissions?: string[]): Promise<OpenKey> {
-  if (import.meta.env.DEV && isBotMockEnabled()) return mockCreateBotOpenKey(botId);
+  if (import.meta.env.DEV && isBotMockEnabled()) return mockCreateBotOpenKey(botId, permissions);
   const res = await post(`/bots/${botId}/openkeys`, permissions ? { permissions } : {});
   return res.data;
+}
+
+export async function updateBotOpenKey(
+  botId: string,
+  keyId: string,
+  permissions: string[]
+): Promise<OpenKey> {
+  if (import.meta.env.DEV && isBotMockEnabled()) {
+    return mockUpdateBotOpenKey(botId, keyId, permissions);
+  }
+  const res = await put(`/bots/${botId}/openkeys/${keyId}`, { permissions });
+  return res.data as OpenKey;
+}
+
+export async function fetchBotOpenKeyLogs(
+  botId: string,
+  keyId: string,
+  limit = 20,
+  skip = 0
+): Promise<OpenKeyUsageLog[]> {
+  if (import.meta.env.DEV && isBotMockEnabled()) {
+    return mockFetchBotOpenKeyLogs(botId, keyId, limit, skip);
+  }
+  const res = await get(`/bots/${botId}/openkeys/${keyId}/logs`, { limit, skip });
+  return (res.data ?? []) as OpenKeyUsageLog[];
 }
 
 export async function deleteBotOpenKey(botId: string, keyId: string): Promise<void> {

@@ -1,8 +1,9 @@
 import { billingGrantRepository } from '../billing/grantRepository';
 import { billingConfig } from '../billing/runtimeConfig';
 import type { BotStatus, BotVisibility, User } from '../drizzle/schema';
+import mainJson from '../json/main.json';
 import { assertProfileContentAllowed } from '../moderation/service';
-import { resolveBotCreationPolicy } from './policy';
+import { normalizeAndValidateBotOpenKeyPermissions, resolveBotCreationPolicy } from './policy';
 import {
   countOwnedBots,
   createBotOpenKeyForOwner,
@@ -10,6 +11,7 @@ import {
   deleteBotOpenKeyForOwner,
   deleteManagedBotRecord,
   findUnreadDigestNotesForUser,
+  getBotOpenKeyLogsForOwner,
   listBotOpenKeysForOwner,
   listDiscoverableBotsForUser,
   listOwnedBotsForUser,
@@ -19,6 +21,7 @@ import {
   subscribeBotForUser,
   unsubscribeBotForUser,
   updateBotByAdmin,
+  updateBotOpenKeyForOwner,
   updateManagedBotRecord,
 } from './repository';
 import { BOT_ERROR_CODES, BotError, type ManagedBotItem, type OwnedBotsResponse } from './types';
@@ -213,7 +216,34 @@ export async function listBotOpenKeys(botId: string, ownerId: string) {
 }
 
 export async function createBotOpenKey(botId: string, ownerId: string, permissions?: string[]) {
-  return createBotOpenKeyForOwner(botId, ownerId, permissions);
+  const validated =
+    permissions !== undefined
+      ? normalizeAndValidateBotOpenKeyPermissions(permissions, mainJson.openkeyPermissions)
+      : undefined;
+  return createBotOpenKeyForOwner(botId, ownerId, validated);
+}
+
+export async function updateBotOpenKey(
+  botId: string,
+  ownerId: string,
+  keyId: string,
+  permissions: string[]
+) {
+  const validated = normalizeAndValidateBotOpenKeyPermissions(
+    permissions,
+    mainJson.openkeyPermissions
+  );
+  return updateBotOpenKeyForOwner(botId, ownerId, keyId, validated);
+}
+
+export async function getBotOpenKeyLogs(
+  botId: string,
+  ownerId: string,
+  keyId: string,
+  limit = 50,
+  skip = 0
+) {
+  return getBotOpenKeyLogsForOwner(botId, ownerId, keyId, limit, skip);
 }
 
 export async function deleteBotOpenKey(botId: string, ownerId: string, keyId: string) {

@@ -1,4 +1,5 @@
-import type { OpenKey, Profile, Rote } from '@/types/main';
+import type { OpenKey, OpenKeyUsageLog, Profile, Rote } from '@/types/main';
+import type { EffectivePermissionsResponse } from '@/types/permissions';
 import type {
   BotStatus,
   BotVisibility,
@@ -309,13 +310,15 @@ function buildInitialState(scenario: BotMockScenario): MockRuntimeState {
   const readCursors: Record<string, string | null> = {};
   const openKeysByBotId: Record<string, OpenKey[]> = {};
 
-  for (const bot of bots) {
+  for (const [botIndex, bot] of bots.entries()) {
     const createdAt = minutesAgoIso(60 * 24 * 10);
     openKeysByBotId[bot.botId] = [
       {
         id: `rk_mock_${bot.username}_01`,
         userid: bot.botId,
-        permissions: ['SENDROTE', 'GETROTE'],
+        permissions: ['SENDROTE', 'GETROTE', 'EDITROTE', 'DELETEROTE', 'UPLOADATTACHMENT'],
+        usageCount: 128 - botIndex * 9,
+        lastUsedAt: bot.notes[0] ? minutesAgoIso(bot.notes[0].minutesAgo) : minutesAgoIso(95),
         createdAt,
         updatedAt: createdAt,
       },
@@ -590,12 +593,44 @@ export function getMockSiteStatusResponse() {
         preReactions: ['👍', '❤️', '🎉', '👀'],
         anonymousPreReactions: ['👍', '❤️'],
         allowCustomReactions: true,
-        permissionKeys: ['SENDROTE', 'GETROTE', 'EDITROTE', 'DELETEROTE'],
+        permissionKeys: [
+          'SENDROTE',
+          'GETROTE',
+          'EDITROTE',
+          'DELETEROTE',
+          'SHAREROTE',
+          'SENDARTICLE',
+          'GETARTICLE',
+          'EDITARTICLE',
+          'UPLOADATTACHMENT',
+          'UPLOADVIDEO',
+          'DELETEATTACHMENT',
+          'ADDREACTION',
+          'DELETEREACTION',
+          'EDITPROFILE',
+          'GETTAGS',
+          'GETSTATISTICS',
+          'GETSETTINGS',
+          'EDITSETTINGS',
+        ],
         roteMaxLetter: 20000,
         roteContentExpandedLetter: 500,
         safeRoutes: ['/', '/explore', '/home'],
       },
       timestamp: new Date().toISOString(),
+    },
+  };
+}
+
+export function getMockPermissionsResponse(): EffectivePermissionsResponse {
+  const allow = { allowed: true, source: 'role_default' as const, role: 'super_admin' };
+  return {
+    role: 'super_admin',
+    capabilities: {
+      'attachment.upload': allow,
+      'attachment.video.upload': allow,
+      'ai.chat': allow,
+      'resource.storage.unlimited': allow,
     },
   };
 }
@@ -687,7 +722,9 @@ export function mockCreateManagedBot(payload: {
   const openKey: OpenKey = {
     id: `rk_mock_${payload.username}_${Math.floor(Math.random() * 900 + 100)}`,
     userid: botId,
-    permissions: ['SENDROTE', 'GETROTE'],
+    permissions: ['SENDROTE', 'GETROTE', 'EDITROTE', 'DELETEROTE', 'UPLOADATTACHMENT'],
+    usageCount: 0,
+    lastUsedAt: null,
     createdAt: nowIso,
     updatedAt: nowIso,
   };
@@ -777,18 +814,101 @@ export function mockFetchBotOpenKeys(botId: string): OpenKey[] {
   return [...(state.openKeysByBotId[botId] ?? [])];
 }
 
-export function mockCreateBotOpenKey(botId: string): OpenKey {
+export function mockCreateBotOpenKey(botId: string, permissions?: string[]): OpenKey {
   const state = ensureState();
   const nowIso = new Date().toISOString();
   const key: OpenKey = {
     id: `rk_mock_${Date.now().toString(36)}`,
     userid: botId,
-    permissions: ['SENDROTE', 'GETROTE'],
+    permissions:
+      permissions && permissions.length > 0
+        ? [...permissions]
+        : ['SENDROTE', 'GETROTE', 'EDITROTE', 'DELETEROTE', 'UPLOADATTACHMENT'],
+    usageCount: 0,
+    lastUsedAt: null,
     createdAt: nowIso,
     updatedAt: nowIso,
   };
   state.openKeysByBotId[botId] = [key, ...(state.openKeysByBotId[botId] ?? [])];
   return key;
+}
+
+export function mockUpdateBotOpenKey(botId: string, keyId: string, permissions: string[]): OpenKey {
+  const state = ensureState();
+  const list = state.openKeysByBotId[botId] ?? [];
+  const target = list.find((k) => k.id === keyId);
+  if (!target) {
+    throw new Error('Mock OpenKey not found');
+  }
+  const updated: OpenKey = {
+    ...target,
+    permissions: [...permissions],
+    updatedAt: new Date().toISOString(),
+  };
+  state.openKeysByBotId[botId] = list.map((k) => (k.id === keyId ? updated : k));
+  return updated;
+}
+
+export function mockFetchBotOpenKeyLogs(
+  botId: string,
+  keyId: string,
+  limit = 20,
+  skip = 0
+): OpenKeyUsageLog[] {
+  const state = ensureState();
+  const key = (state.openKeysByBotId[botId] ?? []).find((k) => k.id === keyId);
+  if (!key || (key.usageCount ?? 0) === 0) return [];
+  const sampleLogs: OpenKeyUsageLog[] = [
+    {
+      id: `${keyId}-log-1`,
+      openKeyId: keyId,
+      endpoint: '/v2/api/openkey/notes/create',
+      method: 'POST',
+      clientIp: '100.64.0.12',
+      userAgent: 'RoteBotWorker/1.0',
+      statusCode: 201,
+      responseTime: 46,
+      errorMessage: null,
+      createdAt: minutesAgoIso(8),
+    },
+    {
+      id: `${keyId}-log-2`,
+      openKeyId: keyId,
+      endpoint: '/v2/api/openkey/attachments/upload',
+      method: 'POST',
+      clientIp: '100.64.0.12',
+      userAgent: 'RoteBotWorker/1.0',
+      statusCode: 200,
+      responseTime: 184,
+      errorMessage: null,
+      createdAt: minutesAgoIso(42),
+    },
+    {
+      id: `${keyId}-log-3`,
+      openKeyId: keyId,
+      endpoint: '/v2/api/openkey/notes',
+      method: 'GET',
+      clientIp: '100.64.0.12',
+      userAgent: 'RoteBotWorker/1.0',
+      statusCode: 200,
+      responseTime: 29,
+      errorMessage: null,
+      createdAt: minutesAgoIso(140),
+    },
+    {
+      id: `${keyId}-log-4`,
+      openKeyId: keyId,
+      endpoint: '/v2/api/openkey/notes/create',
+      method: 'POST',
+      clientIp: '100.64.0.12',
+      userAgent: 'RoteBotWorker/1.0',
+      statusCode: 403,
+      responseTime: 14,
+      errorMessage: 'Insufficient permissions',
+      createdAt: minutesAgoIso(320),
+    },
+  ];
+  return sampleLogs.slice(skip, skip + limit);
 }
 
 export function mockDeleteBotOpenKey(botId: string, keyId: string) {

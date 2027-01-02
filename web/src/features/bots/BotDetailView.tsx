@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import OpenKeySection from '@/pages/profile/components/OpenKeySection';
-import type { OpenKey, OpenKeys } from '@/types/main';
+import type { OpenKey, OpenKeyUsageLog, OpenKeys } from '@/types/main';
 import { ExternalLink, Info, Loader, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -42,6 +42,8 @@ interface BotDetailViewProps {
   onRetryOpenKeys: () => void;
   onMutateOpenKeys: KeyedMutator<OpenKeys>;
   onCreateOpenKey: () => void;
+  onUpdateOpenKey: (openKey: OpenKey, permissions: string[]) => Promise<OpenKey>;
+  fetchOpenKeyLogs: (openKey: OpenKey, limit: number, skip: number) => Promise<OpenKeyUsageLog[]>;
   onDeleteOpenKey: (openKey: OpenKey) => void | Promise<void>;
 }
 
@@ -64,6 +66,8 @@ export default function BotDetailView({
   onRetryOpenKeys,
   onMutateOpenKeys,
   onCreateOpenKey,
+  onUpdateOpenKey,
+  fetchOpenKeyLogs,
   onDeleteOpenKey,
 }: BotDetailViewProps) {
   const { t } = useTranslation('translation', { keyPrefix: 'bots.console' });
@@ -199,15 +203,14 @@ export default function BotDetailView({
         onRetry={onRetryOpenKeys}
         onMutate={onMutateOpenKeys}
         onCreateOpenKey={onCreateOpenKey}
+        onUpdateOpenKey={onUpdateOpenKey}
+        fetchOpenKeyLogs={fetchOpenKeyLogs}
         onDeleteOpenKey={onDeleteOpenKey}
         deletingOpenKeyId={deletingOpenKeyId}
         isCreating={busyAction === 'createKey'}
         canCreate={busyAction !== 'createKey'}
         emptyLabel={t('createOpenKey')}
         addLabel={t('createOpenKey')}
-        allowEdit={false}
-        allowLogs={false}
-        showUsageStats={false}
       />
 
       {/* Section 4: Status & Danger Zone (matches SettingsPage bottom sections) */}

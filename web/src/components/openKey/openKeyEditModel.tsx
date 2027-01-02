@@ -15,9 +15,10 @@ interface OpenKeyEditModelProps {
   openKey: OpenKey;
   close: () => void;
   mutate?: KeyedMutator<OpenKey[]>;
+  onSave?: (permissions: string[]) => Promise<OpenKey>;
 }
 
-function OpenKeyEditModel({ openKey, close, mutate }: OpenKeyEditModelProps) {
+function OpenKeyEditModel({ openKey, close, mutate, onSave }: OpenKeyEditModelProps) {
   const { t } = useTranslation('translation', {
     keyPrefix: 'components.openKeyEditModel',
   });
@@ -82,6 +83,23 @@ function OpenKeyEditModel({ openKey, close, mutate }: OpenKeyEditModelProps) {
     }
     close();
     const toastId = toast.loading(t('saving'));
+    if (onSave) {
+      onSave(availableCheckedList)
+        .then(() => {
+          toast.success(t('saveSuccess'), {
+            id: toastId,
+          });
+          if (mutate) {
+            mutate();
+          }
+        })
+        .catch(() => {
+          toast.error(t('saveFailed'), {
+            id: toastId,
+          });
+        });
+      return;
+    }
     put('/api-keys/' + openKey.id, { permissions: availableCheckedList })
       .then((res) => {
         toast.success(t('saveSuccess'), {

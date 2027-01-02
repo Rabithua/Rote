@@ -3,7 +3,7 @@ import LoadingPlaceholder from '@/components/others/LoadingPlaceholder';
 import PageRequestError from '@/components/others/PageRequestError';
 import { Button } from '@/components/ui/button';
 import type { ResourceState } from '@/features/resources/types';
-import type { OpenKey, OpenKeys } from '@/types/main';
+import type { OpenKey, OpenKeyUsageLog, OpenKeys } from '@/types/main';
 import { KeyRoundIcon, Loader } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -26,6 +26,8 @@ interface OpenKeySectionProps {
   emptyLabel?: string;
   addLabel?: string;
   onDeleteOpenKey?: (openKey: OpenKey) => void | Promise<void>;
+  onUpdateOpenKey?: (openKey: OpenKey, permissions: string[]) => Promise<OpenKey>;
+  fetchOpenKeyLogs?: (openKey: OpenKey, limit: number, skip: number) => Promise<OpenKeyUsageLog[]>;
   deletingOpenKeyId?: string | null;
   allowEdit?: boolean;
   allowLogs?: boolean;
@@ -49,6 +51,8 @@ export default function OpenKeySection({
   emptyLabel,
   addLabel,
   onDeleteOpenKey,
+  onUpdateOpenKey,
+  fetchOpenKeyLogs,
   deletingOpenKeyId = null,
   allowEdit = true,
   allowLogs = true,
@@ -105,6 +109,8 @@ export default function OpenKeySection({
                 openKey={openKey}
                 mutate={onMutate}
                 onDelete={onDeleteOpenKey}
+                onUpdate={onUpdateOpenKey}
+                fetchLogs={fetchOpenKeyLogs}
                 isDeleting={deletingOpenKeyId === openKey.id}
                 allowEdit={allowEdit}
                 allowLogs={allowLogs}

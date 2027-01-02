@@ -15,6 +15,7 @@ export const BOT_ERROR_CODES = {
   botPublishRateLimited: 'bot_publish_rate_limited',
   botOwnershipRequired: 'bot_ownership_required',
   botUsernameUnavailable: 'bot_username_unavailable',
+  botInvalidPermissions: 'bot_invalid_permissions',
 } as const;
 
 export type BotErrorCode = (typeof BOT_ERROR_CODES)[keyof typeof BOT_ERROR_CODES];

@@ -6,6 +6,7 @@ import {
   deleteBotForOwner,
   deleteBotOpenKey,
   discoverBots,
+  getBotOpenKeyLogs,
   getOwnedBots,
   getSubscribedBots,
   getUnreadDigestNotes,
@@ -15,6 +16,7 @@ import {
   subscribeBot,
   unsubscribeBot,
   updateBotForOwner,
+  updateBotOpenKey,
 } from '../../bots/service';
 import { BotError } from '../../bots/types';
 import type { User } from '../../drizzle/schema';
@@ -59,7 +61,11 @@ const MarkReadBatchZod = z.object({
 });
 
 const CreateOpenKeyZod = z.object({
-  permissions: z.array(z.string().min(1).max(64)).max(20).optional(),
+  permissions: z.array(z.string().min(1).max(64)).min(1).max(50).optional(),
+});
+
+const UpdateOpenKeyZod = z.object({
+  permissions: z.array(z.string().min(1).max(64)).min(1).max(50),
 });
 
 function parsePagination(c: HonoContext, defaultLimit = 20, maxLimit = 100) {
@@ -274,6 +280,37 @@ botsRouter.post('/:botId/openkeys', async (c: HonoContext) => {
     const body = CreateOpenKeyZod.parse(rawBody);
     const data = await createBotOpenKey(botId, user.id, body.permissions);
     return c.json(createResponse(data), 201);
+  } catch (error) {
+    return handleBotError(c, error);
+  }
+});
+
+botsRouter.put('/:botId/openkeys/:keyId', async (c: HonoContext) => {
+  const botId = assertBotUuid(c, 'botId');
+  if (botId instanceof Response) return botId;
+  const keyId = assertBotUuid(c, 'keyId');
+  if (keyId instanceof Response) return keyId;
+  try {
+    const user = c.get('user') as User;
+    const rawBody = await c.req.json().catch(() => ({}));
+    const body = UpdateOpenKeyZod.parse(rawBody);
+    const data = await updateBotOpenKey(botId, user.id, keyId, body.permissions);
+    return c.json(createResponse(data), 200);
+  } catch (error) {
+    return handleBotError(c, error);
+  }
+});
+
+botsRouter.get('/:botId/openkeys/:keyId/logs', async (c: HonoContext) => {
+  const botId = assertBotUuid(c, 'botId');
+  if (botId instanceof Response) return botId;
+  const keyId = assertBotUuid(c, 'keyId');
+  if (keyId instanceof Response) return keyId;
+  try {
+    const user = c.get('user') as User;
+    const { skip, limit } = parsePagination(c, 50, 100);
+    const data = await getBotOpenKeyLogs(botId, user.id, keyId, limit, skip);
+    return c.json(createResponse(data), 200);
   } catch (error) {
     return handleBotError(c, error);
   }
