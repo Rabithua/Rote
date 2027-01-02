@@ -4,7 +4,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import OpenKeySection from '@/pages/profile/components/OpenKeySection';
@@ -155,8 +154,8 @@ export default function BotDetailView({
         </div>
       </div>
 
-      {/* Section 2: Visibility & Explore Isolation (matches ProfilePreferencesSection) */}
-      <div className="space-y-6 p-4">
+      {/* Section 2: Visibility (matches ProfilePreferencesSection) */}
+      <div className="p-4">
         <div className="flex items-center justify-between gap-4">
           <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-1">
@@ -186,15 +185,6 @@ export default function BotDetailView({
             disabled={busyAction !== null}
             onChange={(visibility) => void onChangeVisibility(visibility)}
           />
-        </div>
-
-        {/* Mirrors ProfilePreferencesSection's allowExplore row, locked off for Bots */}
-        <div className="flex items-center justify-between gap-4">
-          <div className="min-w-0 space-y-1">
-            <div className="text-base font-semibold">{t('allowExploreLockedTitle')}</div>
-            <p className="text-muted-foreground text-sm">{t('allowExploreLockedDesc')}</p>
-          </div>
-          <Switch aria-label={t('allowExploreLockedTitle')} checked={false} disabled />
         </div>
       </div>
 
