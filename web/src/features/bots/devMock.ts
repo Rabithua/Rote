@@ -492,13 +492,72 @@ export function mockFetchUnreadDigestRotes(botIds?: string[]): Rote[] {
 
 export function mockFetchBotPublicRotes(username: string): Rote[] | null {
   const state = ensureState();
+  if (username === 'rabithua') {
+    return getMockHumanExploreRotes().filter((r) => r.author.username === 'rabithua');
+  }
   const bot = state.bots.find((b) => b.username === username);
   if (!bot) return null;
   return botSeedToRotes(bot);
 }
 
+export function getMockViewerProfile(): Profile {
+  const now = minutesAgoIso(60 * 24 * 300);
+  return {
+    id: 'mock-human-rabithua',
+    email: 'rabithua@rote.ink',
+    username: 'rabithua',
+    nickname: 'Rabithua',
+    avatar: makeAvatarSvg('R', '#111827'),
+    cover: '',
+    description: '普通真人账号主页保持完全干净，不显示任何订阅/关注按钮。',
+    role: 'super_admin',
+    createdAt: now,
+    updatedAt: minutesAgoIso(30),
+    certified: true,
+    isBot: false,
+  };
+}
+
+export function getMockSiteStatusResponse() {
+  return {
+    code: 0,
+    message: 'ok',
+    data: {
+      isInitialized: true,
+      databaseConnected: true,
+      site: {
+        name: 'Rote',
+        description: 'Rote — Your personal note garden',
+        url: window.location.origin,
+        defaultLanguage: 'zh',
+        announcement: {
+          enabled: true,
+          content: '公告：探索页现已支持订阅站内 Bot 信息源，切到 Bot 视图时公告自动隐藏。',
+        },
+      },
+      system: { version: 'dev', lastMigration: '0049_managed_bots' },
+      notification: { vapidPublicKey: null },
+      storage: { r2Configured: false, urlPrefix: '' },
+      ui: { allowRegistration: true, allowUploadFile: true, maxVideoUploadSizeMB: 50 },
+      frontendConfig: {
+        preReactions: ['👍', '❤️', '🎉', '👀'],
+        anonymousPreReactions: ['👍', '❤️'],
+        allowCustomReactions: true,
+        permissionKeys: ['SENDROTE', 'GETROTE', 'EDITROTE', 'DELETEROTE'],
+        roteMaxLetter: 20000,
+        roteContentExpandedLetter: 500,
+        safeRoutes: ['/', '/explore', '/home'],
+      },
+      timestamp: new Date().toISOString(),
+    },
+  };
+}
+
 export function mockFetchBotProfile(username: string): Profile | null {
   const state = ensureState();
+  if (username === 'rabithua') {
+    return getMockViewerProfile();
+  }
   const bot = state.bots.find((b) => b.username === username);
   if (!bot) return null;
   return {

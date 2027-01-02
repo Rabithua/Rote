@@ -1,5 +1,6 @@
 import LoadingPlaceholder from '@/components/others/LoadingPlaceholder';
 import AppSession from '@/components/AppSession';
+import DevBotMockDock from '@/features/bots/DevBotMockDock';
 import SharedNotePage from '@/features/note-sharing/SharedNotePage';
 import LayoutDashboard from '@/layout/dashboard';
 import { useAuthState } from '@/state/profile';
@@ -42,6 +43,7 @@ function RootLayout() {
     <>
       {!isSharedNote && <AppSession />}
       <Outlet />
+      {import.meta.env.DEV && <DevBotMockDock />}
     </>
   );
 }

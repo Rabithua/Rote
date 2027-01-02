@@ -1,3 +1,4 @@
+import { getMockSiteStatusResponse, isBotMockEnabled } from '@/features/bots/devMock';
 import { get, post, publicGet, publicPost, put } from './api';
 
 // 设置相关 API 接口
@@ -6,7 +7,16 @@ import { get, post, publicGet, publicPost, put } from './api';
 export const getConfigStatus = () => publicGet('/site/config-status');
 
 // 获取站点状态
-export const getSiteStatus = () => get('/site/status');
+export const getSiteStatus = async () => {
+  if (import.meta.env.DEV && isBotMockEnabled()) {
+    try {
+      return await get('/site/status');
+    } catch {
+      return getMockSiteStatusResponse();
+    }
+  }
+  return get('/site/status');
+};
 
 // 获取系统初始化状态（管理员）
 export const getSystemStatus = () => get('/admin/status');

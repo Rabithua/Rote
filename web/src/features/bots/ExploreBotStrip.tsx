@@ -56,10 +56,10 @@ export default function ExploreBotStrip({
 
   return (
     <div
-      className="flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2"
+      className="flex min-w-0 flex-1 items-center divide-x"
       onClick={(event) => event.stopPropagation()}
     >
-      {/* Standalone Explore pill (separated from Bot avatars) */}
+      {/* Keep Rote Web's original flat NavBar title cell */}
       <button
         type="button"
         onClick={(event) => {
@@ -67,20 +67,18 @@ export default function ExploreBotStrip({
           onSelectExplore();
         }}
         className={cn(
-          'inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-semibold transition-all',
-          isExploreActive
-            ? 'border-primary/60 bg-muted/60 text-foreground'
-            : 'border-border/80 bg-background text-muted-foreground hover:text-foreground opacity-80 hover:opacity-100'
+          'hover:text-theme flex shrink-0 cursor-pointer items-center gap-2 p-3 text-lg font-semibold duration-300',
+          isExploreActive ? 'text-foreground' : 'text-muted-foreground'
         )}
       >
-        <Globe2 className="size-4 shrink-0" />
-        <span>{exploreTitle}</span>
+        <Globe2 className="size-5 shrink-0" />
+        <span className="truncate">{exploreTitle}</span>
       </button>
 
-      {/* Separate scrollable Bot avatar capsule */}
+      {/* Flat horizontal Bot avatar strip separated by Web's native hairline divider */}
       {hasScrollRail && (
-        <div className="bg-background/90 relative flex max-w-full min-w-0 flex-1 items-center overflow-hidden rounded-full border">
-          <div className="noScrollBar flex items-center gap-2 overflow-x-auto py-1 pr-6 pl-2">
+        <div className="relative flex max-w-full min-w-0 flex-1 items-center overflow-hidden">
+          <div className="noScrollBar flex items-center gap-2 overflow-x-auto py-2 pr-6 pl-3">
             {showUnreadDigest && (
               <button
                 type="button"
@@ -91,15 +89,15 @@ export default function ExploreBotStrip({
                 aria-label={t('unreadDigest')}
                 title={t('unreadDigest')}
                 className={cn(
-                  'relative flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-all',
+                  'relative flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md border transition-all',
                   isDigestActive
-                    ? 'border-primary bg-primary text-primary-foreground ring-background ring-offset-primary ring-2 ring-offset-1'
-                    : 'border-border bg-secondary text-foreground opacity-80 hover:opacity-100'
+                    ? 'border-theme bg-theme text-primary-foreground opacity-100'
+                    : 'border-border bg-secondary text-foreground opacity-75 hover:opacity-100'
                 )}
               >
                 <Rss className="size-3.5" />
                 {hasAnyUnread && (
-                  <span className="bg-destructive ring-background absolute top-0 right-0 size-2 rounded-full ring-[1.5px]" />
+                  <span className="bg-destructive ring-background absolute -top-0.5 -right-0.5 size-2 rounded-full ring-[1.5px]" />
                 )}
               </button>
             )}
@@ -123,15 +121,15 @@ export default function ExploreBotStrip({
                       aria-label={displayName}
                       title={`${displayName} (@${bot.username})`}
                       className={cn(
-                        'relative flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition-all',
+                        'relative flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md transition-all',
                         isSelected
-                          ? 'ring-primary ring-offset-background opacity-100 ring-2 ring-offset-1'
-                          : 'opacity-72 hover:opacity-100'
+                          ? 'ring-theme ring-offset-background opacity-100 ring-2 ring-offset-1'
+                          : 'opacity-70 hover:opacity-100'
                       )}
                     >
-                      <UserAvatar avatar={bot.avatar} className="size-7 border" />
+                      <UserAvatar avatar={bot.avatar} className="size-7 rounded-md border" />
                       {bot.hasUnread && (
-                        <span className="bg-destructive ring-background absolute top-0 right-0 size-2 rounded-full ring-[1.5px]" />
+                        <span className="bg-destructive ring-background absolute -top-0.5 -right-0.5 size-2 rounded-full ring-[1.5px]" />
                       )}
                     </button>
                   </DropdownMenuTrigger>
@@ -152,11 +150,11 @@ export default function ExploreBotStrip({
               );
             })}
           </div>
-          <div className="from-background/0 to-background pointer-events-none absolute inset-y-0 right-0 w-5 bg-gradient-to-r" />
+          <div className="from-background/0 to-background pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-r" />
         </div>
       )}
 
-      {/* Separate circular discover '+' button fixed on the right */}
+      {/* Flat NavBar action cell for Discover Bots '+' */}
       <button
         type="button"
         onClick={(event) => {
@@ -165,9 +163,9 @@ export default function ExploreBotStrip({
         }}
         aria-label={t('discoverBots')}
         title={t('discoverBots')}
-        className="border-border bg-background text-muted-foreground hover:text-foreground flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors"
+        className="text-muted-foreground hover:text-theme flex shrink-0 cursor-pointer items-center justify-center p-3 duration-300"
       >
-        <Plus className="size-4" />
+        <Plus className="size-5" />
       </button>
     </div>
   );

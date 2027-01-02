@@ -1,3 +1,4 @@
+import { getMockViewerProfile, isBotMockEnabled } from '@/features/bots/devMock';
 import type { Profile } from '@/types/main';
 import { get, put } from '@/utils/api';
 import { isTokenValid } from '@/utils/main';
@@ -15,6 +16,12 @@ export const authReadyAtom = atom(false);
 
 // 启动时预热鉴权状态，避免刷新时短暂出现游客态
 export const bootstrapAuthAtom = atom(null, async (_get, set) => {
+  if (import.meta.env.DEV && isBotMockEnabled() && !isTokenValid()) {
+    set(profileAtom, getMockViewerProfile());
+    set(authReadyAtom, true);
+    return;
+  }
+
   if (!isTokenValid()) {
     set(profileAtom, undefined as Profile);
     set(authReadyAtom, true);
@@ -101,7 +108,8 @@ export const authStateAtom = atom((get) => {
 
 export const useAuthState = () => {
   const state = useAtomValue(authStateAtom);
-  const tokenValid = isTokenValid();
+  const devMock = import.meta.env.DEV && isBotMockEnabled();
+  const tokenValid = isTokenValid() || devMock;
 
   return {
     ...state,

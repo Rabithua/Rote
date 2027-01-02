@@ -1,4 +1,5 @@
 import {
+  getMockHumanExploreRotes,
   isBotMockEnabled,
   mockFetchBotPublicRotes,
   mockFetchUnreadDigestRotes,
@@ -27,6 +28,11 @@ export async function getRotesV2(props: ApiGetRotesParams) {
       }
 
     case 'public':
+      if (import.meta.env.DEV && isBotMockEnabled() && !useSearchAPI) {
+        const skip = params?.skip ?? 0;
+        const limit = params?.limit ?? 20;
+        return getMockHumanExploreRotes().slice(skip, skip + limit);
+      }
       if (useSearchAPI) {
         return get('/notes/search/public', params).then((res) => res.data);
       } else {
