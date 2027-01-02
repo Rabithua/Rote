@@ -3,6 +3,8 @@ import { BotIcon } from '@/components/icons/BotIcon';
 import { RemoteImage } from '@/components/images/RemoteImage';
 import { VerifiedIcon } from '@/components/icons/Verified';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/utils/cn';
 import BotExplainerDialog from '@/features/bots/BotExplainerDialog';
 import { subscribeToBot, unsubscribeFromBot } from '@/features/bots/api';
 import { isBotMockEnabled, mockFetchBotProfile } from '@/features/bots/devMock';
@@ -25,7 +27,7 @@ import { useAPIGet, useAPIInfinite } from '@/utils/fetcher';
 import { getRotesV2 } from '@/utils/roteApi';
 import { Helmet } from '@dr.pogodin/react-helmet';
 import Linkify from 'linkify-react';
-import { Globe2, Loader, RefreshCw, Stars } from 'lucide-react';
+import { Globe2, Loader, RefreshCw, Rss, Stars } from 'lucide-react';
 import moment from 'moment';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -237,21 +239,42 @@ function UserPage() {
               fallbackClassName="bg-muted/80"
             />
             {currentProfile?.id && userInfo?.id && currentProfile.id !== userInfo.id && (
-              <div className="ml-auto flex items-center gap-2">
+              <div className="ml-auto flex items-center gap-1">
                 {userInfo.isBot &&
                   userInfo.bot?.status === 'active' &&
                   !userInfo.viewerHasBlocked && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={userInfo.bot?.viewerHasSubscribed ? 'secondary' : 'default'}
-                      disabled={subscribing}
-                      onClick={() => void handleToggleBotSubscribe()}
-                      className="cursor-pointer"
-                    >
-                      {subscribing && <Loader className="size-3.5 animate-spin" />}
-                      {userInfo.bot?.viewerHasSubscribed ? tBot('subscribed') : tBot('subscribe')}
-                    </Button>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          disabled={subscribing}
+                          aria-label={
+                            userInfo.bot?.viewerHasSubscribed
+                              ? tBot('subscribed')
+                              : tBot('subscribe')
+                          }
+                          aria-pressed={userInfo.bot?.viewerHasSubscribed === true}
+                          onClick={() => void handleToggleBotSubscribe()}
+                          className={cn(
+                            'size-8 cursor-pointer',
+                            userInfo.bot?.viewerHasSubscribed
+                              ? 'bg-theme/10 text-theme hover:bg-theme/20 hover:text-theme'
+                              : 'text-muted-foreground hover:text-foreground'
+                          )}
+                        >
+                          {subscribing ? (
+                            <Loader className="size-4 animate-spin" />
+                          ) : (
+                            <Rss className="size-4" />
+                          )}
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent sideOffset={4}>
+                        {userInfo.bot?.viewerHasSubscribed ? tBot('subscribed') : tBot('subscribe')}
+                      </TooltipContent>
+                    </Tooltip>
                   )}
                 <UserBlockMenu
                   blocked={userInfo.viewerHasBlocked === true}
