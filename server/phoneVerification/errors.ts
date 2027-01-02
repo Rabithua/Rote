@@ -11,16 +11,17 @@ export type PhoneVerificationErrorCode =
   | 'phone_carrier_unavailable'
   | 'phone_sms_send_failed'
   | 'phone_sms_code_invalid'
-  | 'phone_rate_limited';
+  | 'phone_rate_limited'
+  | 'bot_login_not_allowed';
 
 export class PhoneVerificationError extends Error {
   readonly code: PhoneVerificationErrorCode;
-  readonly status: 400 | 401 | 404 | 409 | 429 | 502 | 503;
+  readonly status: 400 | 401 | 403 | 404 | 409 | 429 | 502 | 503;
 
   constructor(
     code: PhoneVerificationErrorCode,
     message: string,
-    status: 400 | 401 | 404 | 409 | 429 | 502 | 503 = 400
+    status: 400 | 401 | 403 | 404 | 409 | 429 | 502 | 503 = 400
   ) {
     super(message);
     this.name = 'PhoneVerificationError';

@@ -1330,15 +1330,35 @@ export async function prepareAccountResourceDeletion(userId: string, transaction
       .limit(1)
       .for('update');
     if (!lockedUser) return;
+
+    const [botRow] = (await transaction
+      .select({ ownerId: bots.ownerId })
+      .from(bots)
+      .where(eq(bots.actorUserId, userId))
+      .limit(1)) as Array<{ ownerId: string }>;
+    const allowedKeyOwnerIds = botRow?.ownerId ? [userId, botRow.ownerId] : [userId];
+
     const objects = (await transaction
       .select({
         storageIdentity: resourceStorageObjects.storageIdentity,
         objectKey: resourceStorageObjects.objectKey,
+        actualBytes: resourceStorageObjects.actualBytes,
+        billable: resourceStorageObjects.billable,
       })
       .from(resourceStorageObjects)
       .where(eq(resourceStorageObjects.ownerId, userId))
-      .for('update')) as Array<{ storageIdentity: string; objectKey: string }>;
+      .for('update')) as Array<{
+      storageIdentity: string;
+      objectKey: string;
+      actualBytes: bigint;
+      billable: boolean;
+    }>;
     const trackedObjectKeys = new Set(objects.map(({ objectKey }) => objectKey));
+    const releasedBillableBytes = objects.reduce(
+      (sum, object) => sum + (object.billable ? object.actualBytes : BigInt(0)),
+      BigInt(0)
+    );
+
     const legacyAttachments = (await transaction
       .select({ details: attachments.details })
       .from(attachments)
@@ -1346,13 +1366,16 @@ export async function prepareAccountResourceDeletion(userId: string, transaction
     await enqueueStorageObjectCleanup(
       transaction,
       legacyAttachments
-        .flatMap(({ details }) => collectOwnedAttachmentObjectKeys(details, userId))
+        .flatMap(({ details }) => collectOwnedAttachmentObjectKeys(details, allowedKeyOwnerIds))
         .filter((objectKey) => !trackedObjectKeys.has(objectKey))
     );
     for (const object of objects) {
       await transaction
         .insert(resourceCleanupOutbox)
-        .values(object)
+        .values({
+          storageIdentity: object.storageIdentity,
+          objectKey: object.objectKey,
+        })
         .onConflictDoUpdate({
           target: [resourceCleanupOutbox.storageIdentity, resourceCleanupOutbox.objectKey],
           set: { attempts: 0, nextAttemptAt: new Date(), completedAt: null, lastError: null },
@@ -1365,7 +1388,48 @@ export async function prepareAccountResourceDeletion(userId: string, transaction
     await transaction
       .delete(resourceStorageAccounts)
       .where(eq(resourceStorageAccounts.userId, userId));
+
+    if (botRow?.ownerId && releasedBillableBytes > BigInt(0)) {
+      await transaction
+        .update(resourceStorageAccounts)
+        .set({
+          usedBytes: sql`GREATEST(0, ${resourceStorageAccounts.usedBytes} - ${releasedBillableBytes})`,
+          updatedAt: new Date(),
+        })
+        .where(eq(resourceStorageAccounts.userId, botRow.ownerId));
+    }
   };
   if (transactionOverride) await execute(transactionOverride);
   else await db.transaction(execute);
+}
+
+/**
+ * Deletes an account along with any managed Bot actor accounts it owns inside a single
+ * transaction, ensuring storage objects, pending upload reservations, and shadow actor
+ * rows in `users` are never orphaned.
+ */
+export async function deleteAccountAndOwnedBotsInTransaction(transaction: any, userId: string) {
+  const ownedBots = (await transaction
+    .select({ actorUserId: bots.actorUserId })
+    .from(bots)
+    .where(eq(bots.ownerId, userId))
+    .for('update')) as Array<{ actorUserId: string }>;
+
+  for (const ownedBot of ownedBots) {
+    await prepareAccountResourceDeletion(ownedBot.actorUserId, transaction);
+  }
+  if (ownedBots.length > 0) {
+    await transaction.delete(users).where(
+      and(
+        inArray(
+          users.id,
+          ownedBots.map((bot) => bot.actorUserId)
+        ),
+        eq(users.accountType, 'bot')
+      )
+    );
+  }
+
+  await prepareAccountResourceDeletion(userId, transaction);
+  await transaction.delete(users).where(eq(users.id, userId));
 }

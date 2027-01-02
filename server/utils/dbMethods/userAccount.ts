@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { eq } from 'drizzle-orm';
 import { users } from '../../drizzle/schema';
-import { prepareAccountResourceDeletion } from '../../resources/service';
+import { deleteAccountAndOwnedBotsInTransaction } from '../../resources/service';
 import { lockMergeAccounts } from '../../accountMerge/accounts';
 import { transferAccountOwnership, afterAccountMergeCommit } from '../../accountMerge/transfer';
 import type { AccountMergeResult } from '../../accountMerge/types';
@@ -46,13 +46,10 @@ export async function deleteUserAccount(
       }
     }
 
-    // Persist the managed cleanup manifest and release logical usage before the
-    // user FK can be nulled/cascaded. Object-store availability never blocks
-    // the account deletion itself.
+    // Persist the managed cleanup manifest and release logical usage (including
+    // any owned managed Bot actor accounts) before FKs cascade.
     await db.transaction(async (tx) => {
-      await prepareAccountResourceDeletion(userid, tx);
-      // 删除用户和持久化清理清单属于同一提交；worker 不可能清理仍存活账户的数据。
-      await tx.delete(users).where(eq(users.id, userid));
+      await deleteAccountAndOwnedBotsInTransaction(tx, userid);
     });
 
     return { success: true };

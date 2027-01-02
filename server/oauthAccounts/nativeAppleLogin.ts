@@ -45,6 +45,9 @@ export async function completeNativeAppleLogin(
 
   const existingUser = await findUserByOAuthBinding('apple', providerUserId);
   if (existingUser) {
+    if (existingUser.accountType === 'bot') {
+      return c.json(createResponse(null, 'bot_login_not_allowed', 403), 403);
+    }
     const tokenPayload = { userId: existingUser.id, username: existingUser.username };
     const [accessToken, refreshToken] = await Promise.all([
       generateAccessToken(tokenPayload),

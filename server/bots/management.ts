@@ -10,6 +10,7 @@ import {
 } from '../drizzle/schema';
 import { deleteEmbeddingsForOwner } from '../embeddings/queue';
 import { resolveProfileMediaUpdate } from '../profile/mediaLifecycle';
+import { prepareAccountResourceDeletion } from '../resources/service';
 import { getMyOpenKeysWithStats, getOpenKeyUsageLogs } from '../utils/dbMethods/apikey';
 import { DatabaseError } from '../utils/dbMethods/common';
 import { updateUserProfileInTransaction } from '../utils/dbMethods/userProfile';
@@ -336,8 +337,11 @@ export async function updateManagedBotRecord(params: {
 }
 
 export async function deleteManagedBotRecord(botId: string, ownerId: string): Promise<void> {
-  await assertBotOwnedBy(botId, ownerId);
-  await db.delete(users).where(and(eq(users.id, botId), eq(users.accountType, 'bot')));
+  await db.transaction(async (tx) => {
+    await assertBotOwnedBy(botId, ownerId, tx, true);
+    await prepareAccountResourceDeletion(botId, tx);
+    await tx.delete(users).where(and(eq(users.id, botId), eq(users.accountType, 'bot')));
+  });
 }
 
 export async function listBotOpenKeysForOwner(botId: string, ownerId: string) {

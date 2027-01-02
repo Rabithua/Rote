@@ -263,7 +263,10 @@ authRouter.post('/refresh', requireSecurityConfig, async (c: HonoContext) => {
   try {
     const payload = await verifyRefreshToken(refreshToken);
     const targetUser = await oneUser(payload.userId);
-    if (!targetUser || targetUser.accountType === 'bot') {
+    if (!targetUser) {
+      return c.json(createResponse(null, 'Invalid refresh token', 401), 401);
+    }
+    if (targetUser.accountType === 'bot') {
       return c.json(createResponse(null, 'bot_login_not_allowed', 403), 403);
     }
     const newAccessToken = await generateAccessToken({

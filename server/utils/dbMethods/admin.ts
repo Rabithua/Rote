@@ -237,10 +237,9 @@ export async function deleteUserById(userId: string) {
     throw new Error('Cannot delete super admin user');
   }
 
-  const { prepareAccountResourceDeletion } = await import('../../resources/service');
+  const { deleteAccountAndOwnedBotsInTransaction } = await import('../../resources/service');
   await db.transaction(async (tx) => {
-    await prepareAccountResourceDeletion(userId, tx);
-    await tx.delete(users).where(eq(users.id, userId));
+    await deleteAccountAndOwnedBotsInTransaction(tx, userId);
   });
   return true;
 }

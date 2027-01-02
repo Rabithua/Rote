@@ -1,4 +1,5 @@
 import { Context } from 'hono';
+import type { AccountType, Bot } from '../drizzle/schema';
 
 // 安全用户类型（不包含敏感信息）
 export type SafeUser = {
@@ -41,6 +42,10 @@ export interface HonoVariables {
     permissions: string[];
     createdAt: Date;
     updatedAt: Date;
+  } | null;
+  openKeyActor?: {
+    accountType: AccountType;
+    bot: Bot | null;
   } | null;
 }
 
