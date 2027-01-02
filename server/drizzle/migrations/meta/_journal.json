@@ -344,6 +344,13 @@
       "when": 1798896000000,
       "tag": "0049_managed_bots",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798908494138,
+      "tag": "0050_bot_admin_suspension",
+      "breakpoints": true
     }
   ]
 }

@@ -123,7 +123,7 @@ export async function listUsers(params: {
   }
 
   const botOwner = alias(users, 'admin_bot_owner');
-  const [usersList, totalResult] = await Promise.all([
+  const [rawUsersList, totalResult] = await Promise.all([
     db
       .select({
         id: users.id,
@@ -136,6 +136,7 @@ export async function listUsers(params: {
         certified: users.emailVerified,
         botVisibility: bots.visibility,
         botStatus: bots.status,
+        botAdminDisabled: bots.adminDisabled,
         botOfficial: bots.official,
         botSemanticIndexEnabled: bots.semanticIndexEnabled,
         botOwnerUsername: botOwner.username,
@@ -159,6 +160,11 @@ export async function listUsers(params: {
       .orderBy(orderByClause),
     db.select({ count: count() }).from(users).where(whereClause),
   ]);
+
+  const usersList = rawUsersList.map((user) => ({
+    ...user,
+    isBot: user.accountType === 'bot',
+  }));
 
   return { users: usersList, total: totalResult[0]?.count || 0, page, limit: limitNum };
 }

@@ -5,25 +5,27 @@ import mainJson from '../json/main.json';
 import { assertProfileContentAllowed } from '../moderation/service';
 import { normalizeAndValidateBotOpenKeyPermissions, resolveBotCreationPolicy } from './policy';
 import {
-  countOwnedBots,
   createBotOpenKeyForOwner,
   createManagedBotRecord,
   deleteBotOpenKeyForOwner,
   deleteManagedBotRecord,
-  findUnreadDigestNotesForUser,
   getBotOpenKeyLogsForOwner,
   listBotOpenKeysForOwner,
-  listDiscoverableBotsForUser,
   listOwnedBotsForUser,
+  updateBotByAdmin,
+  updateBotOpenKeyForOwner,
+  updateManagedBotRecord,
+} from './management';
+import { countOwnedBots } from './repository';
+import {
+  findUnreadDigestNotesForUser,
+  listDiscoverableBotsForUser,
   listSubscribedBotsForUser,
   markBotReadForUser,
   markBotsReadBatchForUser,
   subscribeBotForUser,
   unsubscribeBotForUser,
-  updateBotByAdmin,
-  updateBotOpenKeyForOwner,
-  updateManagedBotRecord,
-} from './repository';
+} from './subscriptions';
 import { BOT_ERROR_CODES, BotError, type ManagedBotItem, type OwnedBotsResponse } from './types';
 
 function grantIsActivePro(
@@ -252,7 +254,7 @@ export async function deleteBotOpenKey(botId: string, ownerId: string, keyId: st
 
 export async function adminUpdateBot(
   botId: string,
-  updates: { official?: boolean; status?: BotStatus; semanticIndexEnabled?: boolean }
+  updates: { official?: boolean; adminDisabled?: boolean; semanticIndexEnabled?: boolean }
 ) {
   return updateBotByAdmin(botId, updates);
 }

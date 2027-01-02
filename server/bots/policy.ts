@@ -9,42 +9,53 @@ import {
 } from './types';
 
 export interface BotAccessSubject {
+  actorUserId?: string;
   ownerId: string;
   visibility: BotVisibility;
   status: BotStatus;
+  adminDisabled?: boolean;
+}
+
+/**
+ * Returns whether a Bot is currently operational (active by owner and not suspended by admin).
+ */
+export function isBotOperational(bot: Pick<BotAccessSubject, 'status' | 'adminDisabled'>): boolean {
+  return bot.status === 'active' && !bot.adminDisabled;
 }
 
 /**
  * Returns whether a viewer may view a Bot's profile or notes.
- * Disabled or `owner_only` bots remain visible only to their owner.
+ * Disabled/suspended bots remain visible only to their owner.
+ * Active `owner_only` bots are visible to their owner and the Bot actor itself.
  */
 export function canViewerAccessBotProfile(
   bot: BotAccessSubject,
   viewerId?: string | null
 ): boolean {
   const isOwner = Boolean(viewerId && viewerId === bot.ownerId);
-  if (bot.status !== 'active') return isOwner;
-  if (bot.visibility === 'owner_only') return isOwner;
+  if (!isBotOperational(bot)) return isOwner;
+  const isSelfActor = Boolean(viewerId && bot.actorUserId && viewerId === bot.actorUserId);
+  if (bot.visibility === 'owner_only') return isOwner || isSelfActor;
   return true;
 }
 
 /**
  * Returns whether a viewer may subscribe to a Bot.
- * Disabled bots cannot be newly subscribed; `owner_only` bots are owner-subscribable only.
+ * Disabled or admin-suspended bots cannot be newly subscribed; `owner_only` bots are owner-subscribable only.
  */
 export function canViewerSubscribeBot(bot: BotAccessSubject, viewerId: string): boolean {
-  if (bot.status !== 'active') return false;
+  if (!isBotOperational(bot)) return false;
   if (bot.visibility === 'owner_only') return viewerId === bot.ownerId;
   return true;
 }
 
 /**
- * Only active `public` bots appear in the discovery catalog and site-wide public keyword search.
+ * Only operational `public` bots appear in the discovery catalog and site-wide public keyword search.
  */
 export function isBotPubliclyDiscoverable(
-  bot: Pick<BotAccessSubject, 'visibility' | 'status'>
+  bot: Pick<BotAccessSubject, 'visibility' | 'status' | 'adminDisabled'>
 ): boolean {
-  return bot.status === 'active' && bot.visibility === 'public';
+  return isBotOperational(bot) && bot.visibility === 'public';
 }
 
 /**
@@ -53,9 +64,10 @@ export function isBotPubliclyDiscoverable(
 export function isBotSemanticIndexEligible(bot: {
   visibility: BotVisibility;
   status: BotStatus;
+  adminDisabled?: boolean;
   semanticIndexEnabled: boolean;
 }): boolean {
-  return bot.status === 'active' && bot.visibility === 'public' && bot.semanticIndexEnabled;
+  return isBotOperational(bot) && bot.visibility === 'public' && bot.semanticIndexEnabled;
 }
 
 /**
