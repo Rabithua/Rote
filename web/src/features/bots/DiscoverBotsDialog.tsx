@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/dialog';
 import { formatTimeAgo } from '@/utils/main';
 import { X } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -41,7 +41,25 @@ export default function DiscoverBotsDialog({
     mutate: mutateDiscover,
   } = useSWR<DiscoverableBotItem[]>(open ? '/bots/discover' : null, () => fetchDiscoverableBots());
 
-  const subscribedIdSet = new Set(subscribedBots.map((item) => item.botId));
+  const subscribedIdSet = useMemo(
+    () => new Set(subscribedBots.map((item) => item.botId)),
+    [subscribedBots]
+  );
+
+  // Prioritize unsubscribed bots first, preserving server ordering within each group.
+  const sortedPublicBots = useMemo(() => {
+    if (!publicBots) return [];
+    const unsubscribed: DiscoverableBotItem[] = [];
+    const subscribed: DiscoverableBotItem[] = [];
+    for (const bot of publicBots) {
+      if (subscribedIdSet.has(bot.botId) || bot.viewerHasSubscribed) {
+        subscribed.push(bot);
+      } else {
+        unsubscribed.push(bot);
+      }
+    }
+    return [...unsubscribed, ...subscribed];
+  }, [publicBots, subscribedIdSet]);
 
   const handleToggleSubscription = async (botId: string, currentlySubscribed: boolean) => {
     if (pendingBotId) return;
@@ -62,36 +80,78 @@ export default function DiscoverBotsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[82vh] flex-col overflow-hidden sm:max-w-lg">
+      <DialogContent
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        className="flex max-h-[82vh] flex-col overflow-hidden sm:max-w-lg"
+      >
         <DialogHeader>
           <DialogTitle>{t('title')}</DialogTitle>
           <DialogDescription>{t('subtitle')}</DialogDescription>
         </DialogHeader>
 
         <div className="flex-1 space-y-4 overflow-y-auto pr-1">
+          {/* Subscribed Bots row on top */}
+          {subscribedBots.length > 0 && (
+            <div className="space-y-2 border-b pb-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold">
+                  {t('subscribedHeading', { count: subscribedBots.length })}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {subscribedBots.map((bot) => (
+                  <span
+                    key={bot.botId}
+                    className="bg-muted/40 inline-flex items-center gap-1.5 rounded-full border py-1 pr-2 pl-1.5 text-xs"
+                  >
+                    <UserAvatar avatar={bot.avatar} className="size-5 border" />
+                    <Link
+                      to={`/${bot.username}`}
+                      onClick={() => onOpenChange(false)}
+                      className="max-w-28 truncate hover:underline"
+                    >
+                      {bot.nickname || bot.username}
+                    </Link>
+                    <button
+                      type="button"
+                      disabled={pendingBotId === bot.botId}
+                      onClick={() => void handleToggleSubscription(bot.botId, true)}
+                      aria-label={t('unsubscribeBot', { name: bot.nickname || bot.username })}
+                      className="text-muted-foreground hover:text-destructive cursor-pointer rounded-full transition-colors outline-none focus-visible:ring-1"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Public Bots Directory (unsubscribed first) */}
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold">{t('directoryHeading')}</span>
               <span className="text-muted-foreground">
-                {t('count', { count: publicBots?.length ?? 0 })}
+                {t('count', { count: sortedPublicBots.length })}
               </span>
             </div>
 
             {isLoading ? (
               <LoadingPlaceholder className="py-8" size={5} />
-            ) : !publicBots || publicBots.length === 0 ? (
-              <div className="text-muted-foreground rounded-xl border border-dashed p-6 text-center text-xs">
+            ) : sortedPublicBots.length === 0 ? (
+              <div className="text-muted-foreground rounded-lg border border-dashed p-6 text-center text-xs">
                 {t('emptyDirectory')}
               </div>
             ) : (
               <div className="space-y-2">
-                {publicBots.map((bot) => {
+                {sortedPublicBots.map((bot) => {
                   const isSubscribed = subscribedIdSet.has(bot.botId) || bot.viewerHasSubscribed;
                   const isBusy = pendingBotId === bot.botId;
                   return (
                     <div
                       key={bot.botId}
-                      className="bg-muted/30 flex items-start justify-between gap-3 rounded-xl border p-3"
+                      className="bg-muted/20 flex items-start justify-between gap-3 rounded-lg border p-3"
                     >
                       <div className="flex min-w-0 items-start gap-2.5">
                         <Link
@@ -139,45 +199,6 @@ export default function DiscoverBotsDialog({
                     </div>
                   );
                 })}
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-2 border-t pt-3">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold">
-                {t('subscribedHeading', { count: subscribedBots.length })}
-              </span>
-            </div>
-
-            {subscribedBots.length === 0 ? (
-              <p className="text-muted-foreground text-xs">{t('emptySubscribed')}</p>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                {subscribedBots.map((bot) => (
-                  <span
-                    key={bot.botId}
-                    className="bg-muted/40 inline-flex items-center gap-1.5 rounded-full border py-1 pr-2 pl-1.5 text-xs"
-                  >
-                    <UserAvatar avatar={bot.avatar} className="size-5 border" />
-                    <Link
-                      to={`/${bot.username}`}
-                      onClick={() => onOpenChange(false)}
-                      className="max-w-28 truncate hover:underline"
-                    >
-                      {bot.nickname || bot.username}
-                    </Link>
-                    <button
-                      type="button"
-                      disabled={pendingBotId === bot.botId}
-                      onClick={() => void handleToggleSubscription(bot.botId, true)}
-                      aria-label={t('unsubscribeBot', { name: bot.nickname || bot.username })}
-                      className="text-muted-foreground hover:text-destructive cursor-pointer transition-colors"
-                    >
-                      <X className="size-3.5" />
-                    </button>
-                  </span>
-                ))}
               </div>
             )}
           </div>
