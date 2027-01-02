@@ -9,16 +9,37 @@ import {
   type BotVisibility,
 } from '../drizzle/schema';
 import { deleteEmbeddingsForOwner } from '../embeddings/queue';
+import { resolveProfileMediaUpdate } from '../profile/mediaLifecycle';
 import { getMyOpenKeysWithStats, getOpenKeyUsageLogs } from '../utils/dbMethods/apikey';
-import { editMyProfile } from '../utils/dbMethods/userProfile';
+import { DatabaseError } from '../utils/dbMethods/common';
+import { updateUserProfileInTransaction } from '../utils/dbMethods/userProfile';
 import db from '../utils/drizzle';
 import {
   assertBotOwnedBy,
+  countOwnedBots,
   DEFAULT_BOT_OPENKEY_PERMISSIONS,
   fetchLatestPublicNoteTimestamps,
   findBotRecordByActorId,
 } from './repository';
 import { BOT_ERROR_CODES, BotError, type ManagedBotItem } from './types';
+
+function translateBotProfileMutationError(error: unknown): never {
+  if (error instanceof BotError) throw error;
+  const message = String((error as Error | undefined)?.message ?? '');
+  const constraintError = (error as any)?.cause || error;
+  if (constraintError?.code === '23505' || message.includes('Username already exists')) {
+    throw new BotError(BOT_ERROR_CODES.botUsernameUnavailable, 'Username already exists', 409);
+  }
+  if (
+    error instanceof DatabaseError &&
+    (message.includes('Invalid avatar attachment') ||
+      message.includes('Invalid cover attachment') ||
+      message.includes('URL does not match the supplied attachment'))
+  ) {
+    throw new BotError(BOT_ERROR_CODES.botInvalidAttachment, message, 400);
+  }
+  throw error;
+}
 
 export async function listOwnedBotsForUser(ownerId: string): Promise<ManagedBotItem[]> {
   const rows = await db
@@ -84,20 +105,44 @@ export async function createManagedBotRecord(params: {
   nickname: string;
   description?: string | null;
   avatar?: string | null;
+  avatarAttachmentId?: string | null;
   cover?: string | null;
+  coverAttachmentId?: string | null;
   visibility?: BotVisibility;
+  maxBots?: number | null;
   autoSubscribeOwner?: boolean;
 }) {
   try {
     return await db.transaction(async (tx) => {
-      const [actor] = await tx
+      const [lockedOwner] = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.id, params.ownerId))
+        .limit(1)
+        .for('update');
+      if (!lockedOwner) {
+        throw new BotError(BOT_ERROR_CODES.botOwnershipRequired, 'Owner not found', 403);
+      }
+
+      if (params.maxBots !== null && params.maxBots !== undefined) {
+        const currentCount = await countOwnedBots(params.ownerId, tx);
+        if (currentCount >= params.maxBots) {
+          throw new BotError(
+            BOT_ERROR_CODES.botLimitReached,
+            `Bot limit reached (${params.maxBots})`,
+            409
+          );
+        }
+      }
+
+      let [actor] = await tx
         .insert(users)
         .values({
           username: params.username,
           nickname: params.nickname,
           description: params.description ?? null,
-          avatar: params.avatar ?? null,
-          cover: params.cover ?? null,
+          avatar: params.avatarAttachmentId ? null : (params.avatar ?? null),
+          cover: params.coverAttachmentId ? null : (params.cover ?? null),
           email: null,
           emailVerified: false,
           passwordhash: null,
@@ -106,6 +151,30 @@ export async function createManagedBotRecord(params: {
           accountType: 'bot',
         })
         .returning();
+
+      if (params.avatarAttachmentId || params.coverAttachmentId) {
+        const resolvedMedia = await resolveProfileMediaUpdate(
+          tx,
+          actor.id,
+          {
+            avatar: params.avatar,
+            avatarAttachmentId: params.avatarAttachmentId,
+            cover: params.cover,
+            coverAttachmentId: params.coverAttachmentId,
+          },
+          { donorUserId: params.ownerId }
+        );
+        const mediaPatch: Partial<{ avatar: string | null; cover: string | null }> = {};
+        if (resolvedMedia.avatar !== undefined) mediaPatch.avatar = resolvedMedia.avatar;
+        if (resolvedMedia.cover !== undefined) mediaPatch.cover = resolvedMedia.cover;
+        if (Object.keys(mediaPatch).length > 0) {
+          [actor] = await tx
+            .update(users)
+            .set(mediaPatch)
+            .where(eq(users.id, actor.id))
+            .returning();
+        }
+      }
 
       await tx.insert(userSettings).values({
         userid: actor.id,
@@ -166,13 +235,8 @@ export async function createManagedBotRecord(params: {
         openKey: initialOpenKey,
       };
     });
-  } catch (error: any) {
-    if (error instanceof BotError) throw error;
-    const constraintError = error?.cause || error;
-    if (constraintError?.code === '23505') {
-      throw new BotError(BOT_ERROR_CODES.botUsernameUnavailable, 'Username already exists', 409);
-    }
-    throw error;
+  } catch (error: unknown) {
+    translateBotProfileMutationError(error);
   }
 }
 
@@ -189,15 +253,6 @@ export async function updateManagedBotRecord(params: {
   visibility?: BotVisibility;
   status?: BotStatus;
 }): Promise<ManagedBotItem> {
-  const existingBot = await assertBotOwnedBy(params.botId, params.ownerId);
-  if (existingBot.adminDisabled && params.status === 'active') {
-    throw new BotError(
-      BOT_ERROR_CODES.botSuspended,
-      'This bot has been suspended by an administrator',
-      403
-    );
-  }
-
   const hasProfileChange =
     params.username !== undefined ||
     params.nickname !== undefined ||
@@ -207,31 +262,69 @@ export async function updateManagedBotRecord(params: {
     params.cover !== undefined ||
     params.coverAttachmentId !== undefined;
 
-  if (hasProfileChange) {
-    try {
-      await editMyProfile(params.botId, {
-        username: params.username,
-        nickname: params.nickname,
-        description: params.description,
-        avatar: params.avatar,
-        avatarAttachmentId: params.avatarAttachmentId,
-        cover: params.cover,
-        coverAttachmentId: params.coverAttachmentId,
-      });
-    } catch (error: any) {
-      if (String(error?.message).includes('Username already exists')) {
-        throw new BotError(BOT_ERROR_CODES.botUsernameUnavailable, 'Username already exists', 409);
+  let shouldPurgeEmbeddings = false;
+
+  try {
+    await db.transaction(async (tx) => {
+      const existingBot = await assertBotOwnedBy(params.botId, params.ownerId, tx, true);
+      if (existingBot.adminDisabled && params.status === 'active') {
+        throw new BotError(
+          BOT_ERROR_CODES.botSuspended,
+          'This bot has been suspended by an administrator',
+          403
+        );
       }
-      throw error;
-    }
+
+      if (hasProfileChange) {
+        await updateUserProfileInTransaction(
+          tx,
+          params.botId,
+          {
+            username: params.username,
+            nickname: params.nickname,
+            description: params.description,
+            avatar: params.avatar,
+            avatarAttachmentId: params.avatarAttachmentId,
+            cover: params.cover,
+            coverAttachmentId: params.coverAttachmentId,
+          },
+          {
+            donorUserId: params.ownerId,
+            allowedKeyOwnerIds: [params.botId, params.ownerId],
+          }
+        );
+      }
+
+      const botUpdates: Partial<{
+        visibility: BotVisibility;
+        status: BotStatus;
+        updatedAt: Date;
+      }> = {};
+      if (params.visibility !== undefined) botUpdates.visibility = params.visibility;
+      if (params.status !== undefined) botUpdates.status = params.status;
+      if (Object.keys(botUpdates).length > 0) {
+        botUpdates.updatedAt = new Date();
+        const [updatedBot] = await tx
+          .update(bots)
+          .set(botUpdates)
+          .where(eq(bots.actorUserId, params.botId))
+          .returning();
+        if (
+          updatedBot &&
+          (updatedBot.status !== 'active' ||
+            updatedBot.adminDisabled ||
+            updatedBot.visibility !== 'public')
+        ) {
+          shouldPurgeEmbeddings = true;
+        }
+      }
+    });
+  } catch (error: unknown) {
+    translateBotProfileMutationError(error);
   }
 
-  const botUpdates: Partial<{ visibility: BotVisibility; status: BotStatus; updatedAt: Date }> = {};
-  if (params.visibility !== undefined) botUpdates.visibility = params.visibility;
-  if (params.status !== undefined) botUpdates.status = params.status;
-  if (Object.keys(botUpdates).length > 0) {
-    botUpdates.updatedAt = new Date();
-    await db.update(bots).set(botUpdates).where(eq(bots.actorUserId, params.botId));
+  if (shouldPurgeEmbeddings) {
+    await deleteEmbeddingsForOwner(params.botId);
   }
 
   const owned = await listOwnedBotsForUser(params.ownerId);

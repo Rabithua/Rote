@@ -102,4 +102,56 @@ describe('profile media lifecycle', () => {
       })
     ).rejects.toThrow('avatar URL does not match the supplied attachment');
   });
+
+  it('transfers an owner-uploaded unbound attachment and its storage objects to a managed bot', async () => {
+    const ownerId = '11111111-1111-4111-8111-111111111111';
+    const botId = '22222222-2222-4222-8222-222222222222';
+    const attachmentId = 'ce77f797-8a90-4868-b24c-a3ab0f498085';
+    const updates: Array<{ values: Record<string, unknown> }> = [];
+
+    const donorAttachment = {
+      ...attachment,
+      id: attachmentId,
+      userid: ownerId,
+      details: {
+        key: `users/${ownerId}/uploads/avatar.jpg`,
+        compressKey: `users/${ownerId}/compressed/avatar.webp`,
+      },
+    };
+
+    const tx = {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            limit: () => ({
+              for: async () => [donorAttachment],
+            }),
+          }),
+        }),
+      }),
+      update: () => ({
+        set: (values: Record<string, unknown>) => ({
+          where: async () => {
+            updates.push({ values });
+          },
+        }),
+      }),
+    };
+
+    const resolved = await resolveProfileMediaUpdate(
+      tx,
+      botId,
+      {
+        avatar: donorAttachment.compressUrl,
+        avatarAttachmentId: attachmentId,
+      },
+      { donorUserId: ownerId }
+    );
+
+    expect(resolved).toEqual({ avatar: donorAttachment.compressUrl });
+    // First update transfers attachments.userid -> botId; second transfers resource_storage_objects.ownerId -> botId
+    expect(updates).toHaveLength(2);
+    expect(updates[0]?.values).toMatchObject({ userid: botId });
+    expect(updates[1]?.values).toMatchObject({ ownerId: botId });
+  });
 });

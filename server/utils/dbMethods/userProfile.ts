@@ -3,23 +3,83 @@ import { users } from '../../drizzle/schema';
 import {
   releaseReplacedProfileAttachments,
   resolveProfileMediaUpdate,
+  type ProfileMediaLifecycleOptions,
 } from '../../profile/mediaLifecycle';
 import db from '../drizzle';
 import { DatabaseError } from './common';
 import { getUserOAuthBindings } from './userOAuth';
 import { getMySettings } from './userSettings';
 
-export async function editMyProfile(
+export type EditProfileInput = {
+  avatar?: string | null;
+  avatarAttachmentId?: string | null;
+  nickname?: string | null;
+  description?: string | null;
+  cover?: string | null;
+  coverAttachmentId?: string | null;
+  username?: string;
+};
+
+export async function updateUserProfileInTransaction(
+  transaction: any,
   userid: string,
-  data: {
+  data: EditProfileInput,
+  mediaOptions?: ProfileMediaLifecycleOptions
+) {
+  const [currentUser] = await transaction
+    .select()
+    .from(users)
+    .where(eq(users.id, userid))
+    .limit(1)
+    .for('update');
+  if (!currentUser) throw new DatabaseError('User not found');
+
+  if (data.username !== undefined) {
+    const existingUser = await transaction
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.username, data.username), ne(users.id, userid)))
+      .limit(1);
+    if (existingUser.length > 0) {
+      throw new DatabaseError('Username already exists', new Error('Username already exists'));
+    }
+  }
+
+  const resolvedMedia = await resolveProfileMediaUpdate(transaction, userid, data, mediaOptions);
+  const updateData: {
     avatar?: string | null;
-    avatarAttachmentId?: string | null;
     nickname?: string | null;
     description?: string | null;
     cover?: string | null;
-    coverAttachmentId?: string | null;
     username?: string;
-  }
+    updatedAt: Date;
+  } = {
+    updatedAt: new Date(),
+  };
+  if (resolvedMedia.avatar !== undefined) updateData.avatar = resolvedMedia.avatar;
+  if (data.nickname !== undefined) updateData.nickname = data.nickname || null;
+  if (data.description !== undefined) updateData.description = data.description || null;
+  if (resolvedMedia.cover !== undefined) updateData.cover = resolvedMedia.cover;
+  if (data.username !== undefined) updateData.username = data.username;
+
+  const [updatedUser] = await transaction
+    .update(users)
+    .set(updateData)
+    .where(eq(users.id, userid))
+    .returning();
+  await releaseReplacedProfileAttachments(
+    transaction,
+    userid,
+    { avatar: currentUser.avatar, cover: currentUser.cover },
+    { avatar: updatedUser.avatar, cover: updatedUser.cover },
+    mediaOptions
+  );
+  return updatedUser;
+}
+
+export async function editMyProfile(
+  userid: string,
+  data: EditProfileInput
 ): Promise<{
   id: string;
   email: string | null;
@@ -33,56 +93,9 @@ export async function editMyProfile(
   updatedAt: Date;
 }> {
   try {
-    const user = await db.transaction(async (transaction) => {
-      const [currentUser] = await transaction
-        .select()
-        .from(users)
-        .where(eq(users.id, userid))
-        .limit(1)
-        .for('update');
-      if (!currentUser) throw new DatabaseError('User not found');
-
-      if (data.username !== undefined) {
-        const existingUser = await transaction
-          .select({ id: users.id })
-          .from(users)
-          .where(and(eq(users.username, data.username), ne(users.id, userid)))
-          .limit(1);
-        if (existingUser.length > 0) {
-          throw new DatabaseError('Username already exists', new Error('Username already exists'));
-        }
-      }
-
-      const resolvedMedia = await resolveProfileMediaUpdate(transaction, userid, data);
-      const updateData: {
-        avatar?: string | null;
-        nickname?: string | null;
-        description?: string | null;
-        cover?: string | null;
-        username?: string;
-        updatedAt: Date;
-      } = {
-        updatedAt: new Date(),
-      };
-      if (resolvedMedia.avatar !== undefined) updateData.avatar = resolvedMedia.avatar;
-      if (data.nickname !== undefined) updateData.nickname = data.nickname || null;
-      if (data.description !== undefined) updateData.description = data.description || null;
-      if (resolvedMedia.cover !== undefined) updateData.cover = resolvedMedia.cover;
-      if (data.username !== undefined) updateData.username = data.username;
-
-      const [updatedUser] = await transaction
-        .update(users)
-        .set(updateData)
-        .where(eq(users.id, userid))
-        .returning();
-      await releaseReplacedProfileAttachments(
-        transaction,
-        userid,
-        { avatar: currentUser.avatar, cover: currentUser.cover },
-        { avatar: updatedUser.avatar, cover: updatedUser.cover }
-      );
-      return updatedUser;
-    });
+    const user = await db.transaction(async (transaction) =>
+      updateUserProfileInTransaction(transaction, userid, data)
+    );
 
     return {
       id: user.id,

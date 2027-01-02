@@ -16,7 +16,7 @@ import {
   updateBotOpenKeyForOwner,
   updateManagedBotRecord,
 } from './management';
-import { countOwnedBots } from './repository';
+import { assertBotOwnedBy, countOwnedBots } from './repository';
 import {
   findUnreadDigestNotesForUser,
   listDiscoverableBotsForUser,
@@ -116,7 +116,9 @@ export async function createBotForOwner(params: {
   nickname: string;
   description?: string | null;
   avatar?: string | null;
+  avatarAttachmentId?: string | null;
   cover?: string | null;
+  coverAttachmentId?: string | null;
   visibility?: BotVisibility;
   ip?: string;
 }) {
@@ -141,7 +143,9 @@ export async function createBotForOwner(params: {
     nickname: params.nickname,
     description: params.description,
     avatar: params.avatar,
+    avatarAttachmentId: params.avatarAttachmentId,
     cover: params.cover,
+    coverAttachmentId: params.coverAttachmentId,
     user: { id: params.owner.id, username: params.owner.username },
     ip: params.ip,
   });
@@ -152,25 +156,49 @@ export async function createBotForOwner(params: {
     nickname: params.nickname,
     description: params.description,
     avatar: params.avatar,
+    avatarAttachmentId: params.avatarAttachmentId,
     cover: params.cover,
+    coverAttachmentId: params.coverAttachmentId,
     visibility: params.visibility,
+    maxBots: policy.limit,
   });
 }
 
-export async function updateBotForOwner(params: {
-  owner: Pick<User, 'id' | 'username'>;
-  botId: string;
-  username?: string;
-  nickname?: string | null;
-  description?: string | null;
-  avatar?: string | null;
-  avatarAttachmentId?: string | null;
-  cover?: string | null;
-  coverAttachmentId?: string | null;
-  visibility?: BotVisibility;
-  status?: BotStatus;
-  ip?: string;
-}): Promise<ManagedBotItem> {
+export async function updateBotForOwner(
+  params: {
+    owner: Pick<User, 'id' | 'username'>;
+    botId: string;
+    username?: string;
+    nickname?: string | null;
+    description?: string | null;
+    avatar?: string | null;
+    avatarAttachmentId?: string | null;
+    cover?: string | null;
+    coverAttachmentId?: string | null;
+    visibility?: BotVisibility;
+    status?: BotStatus;
+    ip?: string;
+  },
+  dependencies: {
+    assertOwned?: typeof assertBotOwnedBy;
+    moderateProfile?: typeof assertProfileContentAllowed;
+    persistUpdate?: typeof updateManagedBotRecord;
+  } = {}
+): Promise<ManagedBotItem> {
+  const assertOwned = dependencies.assertOwned ?? assertBotOwnedBy;
+  const moderateProfile = dependencies.moderateProfile ?? assertProfileContentAllowed;
+  const persistUpdate = dependencies.persistUpdate ?? updateManagedBotRecord;
+
+  // Verify ownership and admin suspension BEFORE invoking (potentially paid) content moderation.
+  const existingBot = await assertOwned(params.botId, params.owner.id);
+  if (existingBot.adminDisabled && params.status === 'active') {
+    throw new BotError(
+      BOT_ERROR_CODES.botSuspended,
+      'This bot has been suspended by an administrator',
+      403
+    );
+  }
+
   if (
     params.username !== undefined ||
     params.nickname !== undefined ||
@@ -180,7 +208,7 @@ export async function updateBotForOwner(params: {
     params.avatarAttachmentId !== undefined ||
     params.coverAttachmentId !== undefined
   ) {
-    await assertProfileContentAllowed({
+    await moderateProfile({
       username: params.username,
       nickname: params.nickname,
       description: params.description,
@@ -188,12 +216,13 @@ export async function updateBotForOwner(params: {
       cover: params.cover,
       avatarAttachmentId: params.avatarAttachmentId,
       coverAttachmentId: params.coverAttachmentId,
+      attachmentOwnerIds: [params.owner.id, params.botId],
       user: { id: params.owner.id, username: params.owner.username },
       ip: params.ip,
     });
   }
 
-  return updateManagedBotRecord({
+  return persistUpdate({
     botId: params.botId,
     ownerId: params.owner.id,
     username: params.username,

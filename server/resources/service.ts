@@ -58,14 +58,19 @@ export function reservationCleanupKeys(
   ];
 }
 
-export function collectOwnedAttachmentObjectKeys(details: unknown, userId: string): string[] {
+export function collectOwnedAttachmentObjectKeys(
+  details: unknown,
+  userIdOrIds: string | readonly string[]
+): string[] {
   if (!details || typeof details !== 'object' || Array.isArray(details)) return [];
+  const ownerIds = typeof userIdOrIds === 'string' ? [userIdOrIds] : [...userIdOrIds];
+  if (ownerIds.length === 0) return [];
+  const prefixes = ownerIds.map((id) => `users/${id}/`);
   const record = details as Record<string, unknown>;
   const livePhoto =
     record.livePhoto && typeof record.livePhoto === 'object' && !Array.isArray(record.livePhoto)
       ? (record.livePhoto as Record<string, unknown>)
       : undefined;
-  const prefix = `users/${userId}/`;
   return [
     ...new Set(
       [
@@ -75,9 +80,32 @@ export function collectOwnedAttachmentObjectKeys(details: unknown, userId: strin
         record.pairedVideoKey,
         record.livePhotoVideoKey,
         livePhoto?.pairedVideoKey,
-      ].filter((value): value is string => typeof value === 'string' && value.startsWith(prefix))
+      ].filter(
+        (value): value is string =>
+          typeof value === 'string' && prefixes.some((prefix) => value.startsWith(prefix))
+      )
     ),
   ];
+}
+
+export async function transferAttachmentStorageObjectsInTransaction(
+  transaction: any,
+  fromUserId: string,
+  toUserId: string,
+  objectKeys: readonly string[]
+): Promise<void> {
+  const uniqueKeys = [...new Set(objectKeys)];
+  if (uniqueKeys.length === 0 || fromUserId === toUserId) return;
+  await transaction
+    .update(resourceStorageObjects)
+    .set({ ownerId: toUserId, updatedAt: new Date() })
+    .where(
+      and(
+        eq(resourceStorageObjects.storageIdentity, 'primary'),
+        eq(resourceStorageObjects.ownerId, fromUserId),
+        inArray(resourceStorageObjects.objectKey, uniqueKeys)
+      )
+    );
 }
 
 export async function enqueueStorageObjectCleanup(
